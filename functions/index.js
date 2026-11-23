@@ -94,6 +94,11 @@ const callableOptions = {
   secrets: [RESEND_API_KEY],
 };
 
+// Atomic multi-location writes temporarily hold the database tree plus SDK transaction
+// copies. Production deleteTour exceeded 256 MiB on 2026-11-19. Give these writers
+// headroom and prevent overlapping requests from multiplying that memory within a process.
+const atomicWriteOptions = {memory: "1GiB", concurrency: 1};
+
 function projectId() {
   return process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || "";
 }
@@ -773,8 +778,8 @@ async function processEvaluationOutbox() {
 
 // Saving tours only writes data and reconciles future reminder jobs. It must not
 // depend on the email provider's secret being available at container startup.
-// Preserve the live Cloud Run gen2 minimum; an implicit 256 MiB default rejects deployments.
-exports.saveTour = onCall({...callableOptions, memory: "512MiB", maxInstances: 20, secrets: []}, async (request) => {
+// Use the atomic-writer memory/concurrency profile; retain the existing 20-instance limit.
+exports.saveTour = onCall({...callableOptions, ...atomicWriteOptions, maxInstances: 20, secrets: []}, async (request) => {
   assertSafeProject();
   const {uid} = assertAdmin(request);
   return idempotent("saveTour", uid, request.data?.requestId, async () => {
@@ -841,7 +846,7 @@ exports.saveTour = onCall({...callableOptions, memory: "512MiB", maxInstances: 2
   });
 });
 
-exports.deleteTour = onCall(callableOptions, async (request) => {
+exports.deleteTour = onCall({...callableOptions, ...atomicWriteOptions}, async (request) => {
   assertSafeProject();
   const {uid} = assertAdmin(request);
   const tourId = cleanText(request.data?.tourId, 128, "tourId", true);
@@ -1159,7 +1164,7 @@ function validListingForApproval(requestRecord, listingId) {
 }
 
 exports.approveListingRequest = onCall(
-  callableOptions,
+  {...callableOptions, ...atomicWriteOptions},
   async (request) => {
     assertSafeProject();
     const {uid} = assertAdmin(request);
@@ -1630,7 +1635,7 @@ exports.deleteIntake = onCall(callableOptions, async (request) => {
   });
 });
 
-exports.approveSponsorSignup = onCall(callableOptions, async (request) => {
+exports.approveSponsorSignup = onCall({...callableOptions, ...atomicWriteOptions}, async (request) => {
   assertSafeProject();
   const {uid} = assertAdmin(request);
   return idempotent("approveSponsorSignup", uid, request.data?.requestId, async () => {
@@ -1680,7 +1685,7 @@ exports.approveSponsorSignup = onCall(callableOptions, async (request) => {
   });
 });
 
-exports.markSponsorPaid = onCall(callableOptions, async (request) => {
+exports.markSponsorPaid = onCall({...callableOptions, ...atomicWriteOptions}, async (request) => {
   assertSafeProject();
   const {uid} = assertAdmin(request);
   return idempotent("markSponsorPaid", uid, request.data?.requestId, async () => {
@@ -1907,6 +1912,7 @@ exports.createSponsorCheckout = onCall({
 
 exports.createSponsorInvoice = onCall({
   ...callableOptions,
+  ...atomicWriteOptions,
   /* RESEND_API_KEY must be repeated here: spreading callableOptions and then setting
      `secrets` REPLACES the array rather than merging it, and this function sends email. */
   secrets: [SQUARE_ACCESS_TOKEN, SQUARE_LOCATION_ID, RESEND_API_KEY],
@@ -2288,7 +2294,7 @@ exports.instantlyWebhook = onRequest(
    a forged success URL records nothing. Clover may deliver the same event more than once, so
    replays are claimed in mrt_webhook_events/clover/{id} and ignored. */
 exports.cloverWebhook = onRequest(
-  {region: REGION, secrets: [CLOVER_WEBHOOK_SECRET]},
+  {region: REGION, ...atomicWriteOptions, secrets: [CLOVER_WEBHOOK_SECRET]},
   async (request, response) => {
     try {
       assertSafeProject();
@@ -2457,7 +2463,7 @@ exports.cloverWebhook = onRequest(
 );
 
 exports.squareWebhook = onRequest(
-  {region: REGION, secrets: [SQUARE_WEBHOOK_SECRET, SQUARE_WEBHOOK_URL]},
+  {region: REGION, ...atomicWriteOptions, secrets: [SQUARE_WEBHOOK_SECRET, SQUARE_WEBHOOK_URL]},
   async (request, response) => {
     try {
       assertSafeProject();
