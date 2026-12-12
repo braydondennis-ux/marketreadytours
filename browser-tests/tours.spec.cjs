@@ -153,7 +153,8 @@ test('cancel tour shows payment references, requires acknowledgement and keeps r
  await login(page); await page.goto('/app/#/');
  await page.getByRole('button',{name:'Cancel tour Demo North Tour',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Tour cancellation'});
- await expect(dialog.getByText('Payment ID: PAY-BROWSER')).toBeVisible();
+ await expect(dialog.getByText('Payment ID',{exact:true})).toBeVisible();
+ await expect(dialog.getByText('PAY-BROWSER',{exact:true})).toBeVisible();
  await expect(dialog.getByRole('button',{name:'Cancel tour',exact:true})).toBeDisabled();
  await dialog.getByRole('checkbox').check();
  await dialog.getByRole('button',{name:'Cancel tour',exact:true}).click();
