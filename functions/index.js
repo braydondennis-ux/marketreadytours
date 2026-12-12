@@ -1902,6 +1902,9 @@ exports.createSponsorPaymentLink = onCall({
 exports.createSponsorCheckout = onCall({
   ...callableOptions,
   secrets: [STRIPE_API_KEY, LINK_SIGNING_KEY],
+  /* One warm instance. Payments are rare, so without it every sponsor hit a ~4s cold start
+     between clicking "pay" and seeing the checkout page. */
+  minInstances: 1,
 }, async (request) => {
   assertSafeProject();
   /* Deliberately NOT assertAdmin: the caller is the sponsor, who is anonymous. The signed
