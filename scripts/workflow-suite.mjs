@@ -549,6 +549,11 @@ assert.equal(autoTasks.payment_cs_test_autoBad.status,'pending');assert.match(au
 assert.deepEqual(await callable('deleteTour',autoRequest),autoCancelled,'a retried cancel returns the same result');
 const autoNotice=await fetch('http://127.0.0.1:9000/mrt_email_outbox/cancellation_tour-auto-refund.json?ns=mrt-local-audit',{headers:{Authorization:'Bearer owner'}}).then(r=>r.json());
 assert.match(autoNotice.message.text,/refunded automatically in full/);
+// Retrying leaves the issued refund alone and tries the failed one again.
+assert.deepEqual(await callable('deleteTour',{action:'retryRefunds',tourId:'tour-auto-refund'}),{ok:true});
+const retried=(await callable('deleteTour',{action:'preview',tourId:'tour-auto-refund'})).tasks;
+assert.equal(retried.find(t=>t.id==='payment_cs_test_autoOk').refundId,'re_emulated_pi_3AutoOk');
+assert.equal(retried.find(t=>t.id==='payment_cs_test_autoBad').status,'pending');
 // The failed one can still be closed by hand.
 await callable('deleteTour',{action:'resolve',tourId:'tour-auto-refund',taskId:'payment_cs_test_autoBad',resolutionNote:'Refunded by hand in Stripe',requestId:requestId('auto-refund-manual')});
 

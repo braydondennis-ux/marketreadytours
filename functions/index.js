@@ -940,6 +940,14 @@ exports.deleteTour = onCall({...callableOptions, ...atomicWriteOptions, secrets:
     }
     return preview;
   }
+  /* Try again the automatic refunds that failed on an already-cancelled tour, for example
+     after the Stripe key was given refund permission. Safe to repeat: the refund carries the
+     same idempotency key as the first attempt, and a task that is already resolved is skipped. */
+  if (action === 'retryRefunds') {
+    await enforceRateLimit("retryRefunds", request, 30, 60 * 60 * 1000);
+    await issueAutomaticRefunds(tourId);
+    return {ok: true};
+  }
   if (!['cancel', 'resolve'].includes(action)) throw new HttpsError("invalid-argument", "Unknown cancellation action.");
   // Resolve the recipient from Firebase Auth, never a client-provided address.
   const actor = await getAuth().getUser(uid);
