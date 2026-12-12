@@ -99,18 +99,19 @@ test("admin sign-in and profile reads cannot remain pending forever", async () =
 /* Rewritten 2026-08-11. This previously asserted the success page must say "we'll follow up
    with payment instructions" and must NOT claim payment succeeded — correct while sponsorship
    was manual-only and nothing could confirm a payment.
-   Clover Hosted Checkout now confirms payments, and #/payment-success is reached ONLY from
-   Clover's success redirect (functions/index.js sets it as redirectUrls.success; no in-app
+   Hosted checkout (Clover then, Stripe since December 2026) now confirms payments, and
+   #/payment-success is reached ONLY from the provider's success redirect
+   (functions/index.js sets it as redirectUrls.success; no in-app
    navigation targets it). Telling someone who has just paid that we will follow up with
    payment instructions invites a double payment. The guard that still matters is that the
    page is reachable only after a real payment, which is asserted below. */
-test("the payment success page is reached only from Clover and confirms payment", async () => {
+test("the payment success page is reached only from checkout and confirms payment", async () => {
   const [source, functionsSource] = await Promise.all([
     readFile(new URL("../index.html", import.meta.url), "utf8"),
     readFile(new URL("../functions/index.js", import.meta.url), "utf8"),
   ]);
 
-  // Only Clover's success redirect sends anyone to this route.
+  // Only the checkout provider's success redirect sends anyone to this route.
   assert.match(functionsSource, /success: "https:\/\/marketreadytours\.com\/#\/payment-success"/);
   assert.doesNotMatch(source, /hash = "\/payment-success"/);
 

@@ -37,9 +37,13 @@ const {
 } = require("./lib/square");
 const {
   cloverPlanDetails,
-  createCloverCheckoutSession,
   verifyCloverWebhook,
 } = require("./lib/clover");
+const {
+  createStripeCheckoutSession,
+  sessionRequiresFulfillment,
+  verifyStripeWebhook,
+} = require("./lib/stripe");
 const {ensureBranded} = require("./lib/email");
 const {sendViaResend, DEFAULT_FROM} = require("./lib/resend");
 const {deliverEmailJob, emailJob} = require("./lib/outbox");
@@ -65,11 +69,15 @@ const SQUARE_WEBHOOK_SECRET = defineSecret("MRT_SQUARE_WEBHOOK_SECRET");
 const SQUARE_WEBHOOK_URL = defineSecret("MRT_SQUARE_WEBHOOK_URL");
 const SQUARE_ACCESS_TOKEN = defineSecret("MRT_SQUARE_ACCESS_TOKEN");
 const SQUARE_LOCATION_ID = defineSecret("MRT_SQUARE_LOCATION_ID");
-/* Clover Hosted Checkout — the production sponsor payment path. Square remains sandbox-only.
-   The webhook secret is issued by Clover when the webhook URL is registered in their
-   dashboard, so it is set after cloverWebhook is first deployed. */
-const CLOVER_API_TOKEN = defineSecret("MRT_CLOVER_API_TOKEN");
-const CLOVER_MERCHANT_ID = defineSecret("MRT_CLOVER_MERCHANT_ID");
+/* Stripe Checkout — the production sponsor payment path as of the December 2026 migration.
+   MRT_STRIPE_API_KEY is a RESTRICTED key (rk_live_…) that can only write Checkout Sessions.
+   MRT_STRIPE_WEBHOOK_SECRET is the whsec_ value Stripe shows when the stripeWebhook endpoint
+   is registered, so it is set after that function is first deployed. Square stays
+   sandbox-only. */
+const STRIPE_API_KEY = defineSecret("MRT_STRIPE_API_KEY");
+const STRIPE_WEBHOOK_SECRET = defineSecret("MRT_STRIPE_WEBHOOK_SECRET");
+/* Clover no longer starts checkouts. cloverWebhook and its secret stay only so a checkout
+   opened before the switch can still be recorded; remove both once Clover is closed. */
 const CLOVER_WEBHOOK_SECRET = defineSecret("MRT_CLOVER_WEBHOOK_SECRET");
 /* Resend — the transactional email sender, replacing the legacy Gmail SMTP path. */
 const RESEND_API_KEY = defineSecret("MRT_RESEND_API_KEY");
@@ -1750,16 +1758,18 @@ exports.markSponsorPaid = onCall({...callableOptions, ...atomicWriteOptions}, as
   });
 });
 
-/* ── CLOVER SPONSOR PAYMENTS ────────────────────────────────────────────────────────────
+/* ── SPONSOR PAYMENTS (STRIPE) ──────────────────────────────────────────────────────────
    Three pieces:
      createSponsorPaymentLink  (admin)  — signs a long-lived token, emails the sponsor a link
                                           to OUR page
-     createSponsorCheckout     (public) — verifies that token and mints a FRESH Clover session
-     cloverWebhook             (Clover) — the ONLY thing that marks a sponsor paid
+     createSponsorCheckout     (public) — verifies that token and mints a FRESH Stripe
+                                          Checkout Session
+     stripeWebhook             (Stripe) — the ONLY thing that marks a sponsor paid
 
-   The emailed link cannot be a Clover URL: Clover sessions expire in ~15 minutes and Clover
-   exposes no endpoint to query a session's status, so an emailed Clover link would be dead
-   before the sponsor opened it. Our page mints the session at click time instead. */
+   The emailed link points at our page rather than at the payment provider. That was forced
+   by Clover's 15-minute sessions; it is kept because it made the move to Stripe invisible to
+   sponsors holding an older link, and because the 30-day link is then not a payment
+   credential. The session is minted at click time. */
 
 function sponsorPayToken(payload) {
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -1819,7 +1829,7 @@ exports.createSponsorPaymentLink = onCall({
       throw new HttpsError("failed-precondition", "This sponsor has no valid email address.");
     }
 
-    /* 30 days: the link only identifies the sponsor. The Clover session it produces is
+    /* 30 days: the link only identifies the sponsor. The checkout session it produces is
        short-lived and minted fresh on each visit, so a long-lived link is not a payment
        credential. */
     const token = sponsorPayToken({
@@ -1837,14 +1847,14 @@ exports.createSponsorPaymentLink = onCall({
         `Thanks for sponsoring ${tourName}. You are booked as a ${details.label} at ${amount}.\n\n` +
         `Pay securely here:\n${url}\n\n` +
         `Your sponsorship goes live on the tour page as soon as payment clears. ` +
-        `Payments are processed by Clover; a card surcharge may be applied at checkout.`,
+        `Payments are processed securely by Stripe.`,
       html: `<p style="margin:0 0 14px;">Hi ${escapeHtml(sponsor.contactName || sponsor.name)},</p>` +
         `<p style="margin:0 0 14px;">Thanks for sponsoring <strong>${escapeHtml(tourName)}</strong>. ` +
         `You are booked as a <strong>${escapeHtml(details.label)}</strong> at <strong>${escapeHtml(amount)}</strong>.</p>` +
         `<p style="margin:0 0 4px;">Use the button below to pay securely. Your sponsorship goes live on the ` +
         `tour page as soon as payment clears.</p>`,
       cta: {label: `Pay ${amount} securely`, url},
-      footerNote: "Payments are processed by Clover. A card surcharge may be applied at checkout.",
+      footerNote: "Payments are processed securely by Stripe.",
     });
 
     return {ok: true, sent: true, email};
@@ -1853,7 +1863,7 @@ exports.createSponsorPaymentLink = onCall({
 
 exports.createSponsorCheckout = onCall({
   ...callableOptions,
-  secrets: [CLOVER_API_TOKEN, CLOVER_MERCHANT_ID],
+  secrets: [STRIPE_API_KEY],
 }, async (request) => {
   assertSafeProject();
   /* Deliberately NOT assertAdmin: the caller is the sponsor, who is anonymous. The signed
@@ -1866,47 +1876,46 @@ exports.createSponsorCheckout = onCall({
   const {tour, sponsor} = await loadPayableSponsor(payload.t, payload.s);
   const details = cloverPlanDetails(payload.p);
 
+  /* These are cosmetic. The webhook is what actually records payment — a sponsor who never
+     returns to the success URL is still marked paid, and hitting the success URL without
+     paying records nothing. */
+  const redirectUrls = {
+    success: "https://marketreadytours.com/#/payment-success",
+    failure: `https://marketreadytours.com/?spt=${encodeURIComponent(request.data.token)}#/sponsor-pay`,
+  };
   let session;
   try {
-    session = await createCloverCheckoutSession({
-      accessToken: CLOVER_API_TOKEN.value(),
-      merchantId: CLOVER_MERCHANT_ID.value(),
-      useSandbox: false,
+    session = await createStripeCheckoutSession({
+      apiKey: STRIPE_API_KEY.value(),
       plan: payload.p,
       sponsor,
-      tour,
-      /* These are cosmetic. The webhook is what actually records payment — a sponsor who
-         never returns to the success URL is still marked paid, and hitting the success URL
-         without paying records nothing. */
-      redirectUrls: {
-        success: "https://marketreadytours.com/#/payment-success",
-        failure: `https://marketreadytours.com/?spt=${encodeURIComponent(request.data.token)}#/sponsor-pay`,
-      },
+      tour: {...tour, id: payload.t},
+      successUrl: redirectUrls.success,
+      cancelUrl: redirectUrls.failure,
     });
   } catch (error) {
-    logger.error("Clover checkout session failed", {tourId: payload.t, sponsorId: payload.s, error: error.message});
+    logger.error("Stripe checkout session failed", {tourId: payload.t, sponsorId: payload.s, error: error.message});
     throw new HttpsError("unavailable", "Payment could not be started. Please try again shortly.");
   }
 
   await loadPayableSponsor(payload.t, payload.s);
-  /* Recorded BEFORE the sponsor is sent to Clover, so an inbound webhook always finds a
+  /* Recorded BEFORE the sponsor is sent to Stripe, so an inbound webhook always finds a
      record to match — webhooks can arrive before the browser returns. */
-  await getDatabase().ref(`mrt_sponsor_payments/${session.checkoutSessionId}`).set({
-    checkoutSessionId: session.checkoutSessionId,
-    merchantId: CLOVER_MERCHANT_ID.value(),
+  await getDatabase().ref(`mrt_sponsor_payments/${session.sessionId}`).set({
+    checkoutSessionId: session.sessionId,
     tourId: payload.t,
     sponsorId: payload.s,
     plan: details.key,
     amountCents: details.amountCents,
     status: "pending",
-    provider: "clover",
+    provider: "stripe",
     createdAt: Date.now(),
     createdBy: uid,
   });
 
   return {
     ok: true,
-    url: session.href,
+    url: session.url,
     amountCents: details.amountCents,
     planLabel: details.label,
     tourName: tour.name,
@@ -2292,7 +2301,125 @@ exports.instantlyWebhook = onRequest(
   },
 );
 
-/* The authoritative signal that a sponsorship is paid.
+/* Marks a sponsor paid from a verified provider event. Shared by stripeWebhook and the
+   retiring cloverWebhook so both record a payment identically.
+   Providers deliver the same event more than once, and Stripe may deliver two different
+   events for one payment, so this is keyed on our own payment record: once it is `paid`
+   every later call is a no-op. The tour, sponsor and plan come from that record, never from
+   the event. A payment landing on a cancelled tour is captured as a refund task and the
+   organizer is told, without republishing the tour. */
+async function recordSponsorPayment(sessionId, {provider, eventId, eventType, paymentId, amountTotalCents = null}) {
+  const paymentIdField = provider === "stripe" ? "stripePaymentIntentId" : "cloverPaymentId";
+  await atomicState(state => {
+    const stored = state.mrt_sponsor_payments?.[sessionId];
+    if (!stored || stored.status === 'paid') return state;
+    const now = Date.now();
+    setStatePath(state, `mrt_webhook_events/${provider}/${eventId}`, {receivedAt:now, processedAt:now, type:eventType || 'unknown'});
+    Object.assign(stored, {status:'paid', paidAt:now, [paymentIdField]:paymentId || null});
+    if (Number.isFinite(amountTotalCents)) {
+      stored.amountTotalCents = amountTotalCents;
+      if (amountTotalCents !== stored.amountCents) {
+        logger.error(`${provider} payment requires manual review: charged amount differs from plan`, {sessionId, expected:stored.amountCents, charged:amountTotalCents});
+        stored.needsReview = true;
+      }
+    }
+    const tour = state.mrt_tours_private?.[stored.tourId];
+    if (!tour) {
+      logger.error(`${provider} payment requires manual review: tour missing`, {sessionId, tourId:stored.tourId});
+      stored.needsReview = true; return state;
+    }
+    const sponsors = tour.sponsors || [];
+    const sponsor = sponsors.find(s=>s.id === stored.sponsorId);
+    if (sponsor) Object.assign(sponsor, {paid:true, paymentStatus:'paid', paymentMethod:provider, paidAt:now, paymentRef:paymentId || sessionId});
+    tour.version = Number(tour.version || 0) + 1; tour.updatedAt = now;
+    if (tour.cancelled) {
+      const tasks = refundTasks(tour, {[sessionId]:stored});
+      // The builder includes unmatched manual sponsors; only add this new payment task.
+      const taskId = 'payment_' + sessionId;
+      tour.cancellation.refundTasks ||= {};
+      tour.cancellation.refundTasks[taskId] = tasks[taskId];
+      const jobId = 'cancelled_payment_' + sessionId;
+      setStatePath(state, `mrt_email_outbox/${jobId}`, emailJob(jobId, cancellationMessage(tour, {[taskId]:tasks[taskId]}, tour.cancellation.notificationEmail, true), now));
+    }
+    setStatePath(state, `mrt_tours_public/${tour.id}`, publicTourProjection(tour));
+    return state;
+  });
+}
+
+/* The authoritative signal that a sponsorship is paid, for Stripe.
+   Not the browser redirect: a sponsor who closes the tab after paying is still recorded, and
+   a forged success URL records nothing. Every request must carry a valid Stripe-Signature;
+   unlike Clover, Stripe sends no unsigned registration probe, so nothing unsigned is
+   acknowledged. Events for sessions this app did not create (the Stripe account may serve
+   other products) are acknowledged and ignored, so Stripe does not retry them for days. */
+exports.stripeWebhook = onRequest(
+  {region: REGION, ...atomicWriteOptions, secrets: [STRIPE_WEBHOOK_SECRET]},
+  async (request, response) => {
+    try {
+      assertSafeProject();
+      const signatureHeader = request.get("stripe-signature");
+      if (!verifyStripeWebhook(request.rawBody, signatureHeader, STRIPE_WEBHOOK_SECRET.value())) {
+        logger.warn("Stripe webhook: missing or invalid signature", {
+          signed: Boolean(signatureHeader),
+        });
+        response.status(400).send("invalid signature");
+        return;
+      }
+
+      const event = request.body || {};
+      const type = cleanText(event.type, 80, "event type") || "";
+      const session = event.data?.object || {};
+      if (!type.startsWith("checkout.session.")) {
+        response.status(200).json({ok: true, ignored: true});
+        return;
+      }
+      const sessionId = cleanText(session.id, 160, "checkout session id");
+      /* Session ids become database keys below. Anything that is not a plain Stripe id is
+         not ours and must not reach a path. */
+      if (!sessionId || !/^cs_[A-Za-z0-9_]{1,150}$/.test(sessionId)) {
+        response.status(200).json({ok: true, ignored: true});
+        return;
+      }
+      const paymentRef = getDatabase().ref(`mrt_sponsor_payments/${sessionId}`);
+      const payment = (await paymentRef.get()).val();
+      if (!payment || payment.provider !== "stripe") {
+        logger.info("Stripe webhook: checkout session is not a sponsor payment — acknowledging", {type});
+        response.status(200).json({ok: true, ignored: true});
+        return;
+      }
+
+      if (sessionRequiresFulfillment(type, session)) {
+        const eventId = cleanText(event.id, 160, "event id") || `${sessionId}:${type}`;
+        await recordSponsorPayment(sessionId, {
+          provider: "stripe",
+          eventId: eventId.replace(/[.#$\[\]/]/g, "_"),
+          eventType: type,
+          paymentId: cleanText(typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id, 160, "payment id"),
+          amountTotalCents: Number.isFinite(session.amount_total) ? session.amount_total : null,
+        });
+        response.status(200).json({ok: true});
+        return;
+      }
+
+      /* Not fulfilled: a delayed payment still pending, one that failed, or a session that
+         expired unpaid. Never downgrade a record that is already paid. */
+      const outcome = {
+        "checkout.session.async_payment_failed": "declined",
+        "checkout.session.expired": "expired",
+      }[type];
+      if (outcome && payment.status === "pending") {
+        await paymentRef.update({status: outcome, providerStatus: type, updatedAt: Date.now()});
+      }
+      response.status(200).json({ok: true});
+    } catch (error) {
+      webhookFailure(response, error, "stripe");
+    }
+  },
+);
+
+/* RETIRING — Clover no longer starts checkouts; see stripeWebhook above. Kept so a Clover
+   checkout opened before the switch is still recorded.
+   The authoritative signal that a sponsorship is paid.
    Not the browser redirect: a sponsor who closes the tab after paying is still recorded, and
    a forged success URL records nothing. Clover may deliver the same event more than once, so
    replays are claimed in mrt_webhook_events/clover/{id} and ignored. */
@@ -2429,33 +2556,11 @@ exports.cloverWebhook = onRequest(
         return;
       }
 
-      await atomicState(state => {
-        const stored = state.mrt_sponsor_payments?.[sessionId];
-        if (!stored || stored.status === 'paid') return state;
-        const now = Date.now();
-        setStatePath(state, `mrt_webhook_events/clover/${eventId}`, {receivedAt:now, processedAt:now, type:event.type || 'unknown'});
-        const paymentId = cleanText(event.paymentUuid || event.paymentId || event.id, 160, "payment id");
-        Object.assign(stored, {status:'paid', paidAt:now, cloverPaymentId:paymentId || null});
-        const tour = state.mrt_tours_private?.[stored.tourId];
-        if (!tour) {
-          logger.error("Clover payment requires manual review: tour missing", {sessionId, tourId:stored.tourId});
-          stored.needsReview = true; return state;
-        }
-        const sponsors = tour.sponsors || [];
-        const sponsor = sponsors.find(s=>s.id === stored.sponsorId);
-        if (sponsor) Object.assign(sponsor, {paid:true, paymentStatus:'paid', paymentMethod:'clover', paidAt:now, paymentRef:paymentId || sessionId});
-        tour.version = Number(tour.version || 0) + 1; tour.updatedAt = now;
-        if (tour.cancelled) {
-          const tasks = refundTasks(tour, {[sessionId]:stored});
-          // The builder includes unmatched manual sponsors; only add this new payment task.
-          const taskId = 'payment_' + sessionId;
-          tour.cancellation.refundTasks ||= {};
-          tour.cancellation.refundTasks[taskId] = tasks[taskId];
-          const jobId = 'cancelled_payment_' + sessionId;
-          setStatePath(state, `mrt_email_outbox/${jobId}`, emailJob(jobId, cancellationMessage(tour, {[taskId]:tasks[taskId]}, tour.cancellation.notificationEmail, true), now));
-        }
-        setStatePath(state, `mrt_tours_public/${tour.id}`, publicTourProjection(tour));
-        return state;
+      await recordSponsorPayment(sessionId, {
+        provider: "clover",
+        eventId,
+        eventType: event.type || "unknown",
+        paymentId: cleanText(event.paymentUuid || event.paymentId || event.id, 160, "payment id"),
       });
 
       response.status(200).send("ok");

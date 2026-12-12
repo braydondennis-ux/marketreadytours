@@ -2,6 +2,11 @@
 const {escapeHtml, stableHash} = require('./domain');
 const {sponsorsWithFunds} = require('./sponsor-safety');
 const CLOVER_LOOKUP = 'https://www.clover.com/orders';
+const STRIPE_LOOKUP = 'https://dashboard.stripe.com/payments';
+/* Deep link when the id is a plain Stripe PaymentIntent id; otherwise the payments list. */
+function stripePaymentUrl(paymentId) {
+  return /^pi_[A-Za-z0-9_]+$/.test(String(paymentId || '')) ? STRIPE_LOOKUP + '/' + paymentId : STRIPE_LOOKUP;
+}
 function refundTasks(tour, payments = {}, invoices = {}) {
   const tasks = {};
   const covered = new Set();
@@ -9,13 +14,18 @@ function refundTasks(tour, payments = {}, invoices = {}) {
     if (payment.tourId !== tour.id || payment.status !== 'paid') continue;
     const sponsor = (tour.sponsors || []).find(s=>s.id === payment.sponsorId) || {};
     covered.add(payment.sponsorId);
+    const stripe = payment.provider === 'stripe';
+    const paymentId = stripe ? payment.stripePaymentIntentId || '' : payment.cloverPaymentId || '';
     tasks['payment_' + id] = {
       id: 'payment_' + id, sponsorId: payment.sponsorId || '', sponsorName: sponsor.name || 'Sponsor',
       email: sponsor.email || '', phone: sponsor.phone || '', provider: payment.provider || 'clover',
       amountCents: Number.isFinite(payment.amountCents) ? payment.amountCents : null,
-      amountLabel: 'Recorded sponsorship amount; verify the final charged total and any surcharge in Clover.',
-      paymentId: payment.cloverPaymentId || '', checkoutSessionId: payment.checkoutSessionId || id,
-      paidAt: payment.paidAt || null, paymentUrl: CLOVER_LOOKUP, status: 'pending',
+      amountLabel: stripe
+        ? 'Recorded sponsorship amount; confirm the charged total in Stripe before refunding.'
+        : 'Recorded sponsorship amount; verify the final charged total and any surcharge in Clover.',
+      paymentId, checkoutSessionId: payment.checkoutSessionId || id,
+      paidAt: payment.paidAt || null,
+      paymentUrl: stripe ? stripePaymentUrl(paymentId) : CLOVER_LOOKUP, status: 'pending',
     };
   }
   for (const [id, invoice] of Object.entries(invoices).sort(([a],[b])=>a.localeCompare(b))) {
@@ -38,7 +48,8 @@ function refundTasks(tour, payments = {}, invoices = {}) {
       email: sponsor.email || '', phone: sponsor.phone || '', provider: sponsor.paymentMethod || 'manual',
       amountCents: null, amountLabel: 'Amount not recorded. Check the original payment before refunding.',
       paymentId: sponsor.paymentRef || '', checkoutSessionId: '', paidAt: sponsor.paidAt || null,
-      paymentUrl: sponsor.paymentMethod === 'clover' ? CLOVER_LOOKUP : '', status: 'pending',
+      paymentUrl: sponsor.paymentMethod === 'stripe' ? stripePaymentUrl(sponsor.paymentRef)
+        : sponsor.paymentMethod === 'clover' ? CLOVER_LOOKUP : '', status: 'pending',
     };
   }
   return tasks;

@@ -24,3 +24,21 @@ test('Square partial collections require amount verification and keep invoice re
  const tasks=Object.values(refundTasks(squareTour,{}, {inv:{tourId:'tour',signupId:'signup',status:'partially_paid',amountCents:9950}}));
  assert.equal(tasks.length,1);assert.equal(tasks[0].amountCents,null);assert.equal(tasks[0].paymentId,'inv');
 });
+
+test('Stripe payments link straight to the payment and never mention a Clover surcharge',()=>{
+ const payments={cs_test_1:{tourId:'tour',sponsorId:'sp',status:'paid',provider:'stripe',amountCents:9950,stripePaymentIntentId:'pi_3Abc123',cloverPaymentId:'IGNORED'}};
+ const [task]=Object.values(refundTasks(tour,payments));
+ assert.equal(task.provider,'stripe');assert.equal(task.paymentId,'pi_3Abc123');assert.equal(task.amountCents,9950);
+ assert.equal(task.paymentUrl,'https://dashboard.stripe.com/payments/pi_3Abc123');assert.equal(task.checkoutSessionId,'cs_test_1');
+ assert.match(task.amountLabel,/Stripe/);assert.doesNotMatch(task.amountLabel,/Clover|surcharge/);
+ // A missing or malformed id must not be spliced into a URL.
+ const [bare]=Object.values(refundTasks(tour,{cs_test_2:{tourId:'tour',sponsorId:'sp',status:'paid',provider:'stripe',stripePaymentIntentId:'../evil'}}));
+ assert.equal(bare.paymentUrl,'https://dashboard.stripe.com/payments');
+ // A sponsor marked paid by Stripe with no surviving payment record still gets the link.
+ const manual={...tour,sponsors:[{id:'sp',name:'S',paid:true,paymentMethod:'stripe',paymentRef:'pi_3Xyz'}]};
+ assert.equal(Object.values(refundTasks(manual))[0].paymentUrl,'https://dashboard.stripe.com/payments/pi_3Xyz');
+});
+test('existing Clover payment records keep their Clover references',()=>{
+ const [task]=Object.values(refundTasks(tour,{session:{tourId:'tour',sponsorId:'sp',status:'paid',provider:'clover',amountCents:4975,cloverPaymentId:'PAY123'}}));
+ assert.equal(task.paymentId,'PAY123');assert.equal(task.paymentUrl,'https://www.clover.com/orders');assert.match(task.amountLabel,/Clover/);
+});

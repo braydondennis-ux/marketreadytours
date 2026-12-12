@@ -470,6 +470,45 @@ assert.equal((await get(ref(db,'mrt_tours_public/tour-cancel-paid'))).exists(),f
 const lateNotice=await fetch('http://127.0.0.1:9000/mrt_email_outbox/cancelled_payment_late-session.json?ns=mrt-local-audit',{headers:{Authorization:'Bearer owner'}}).then(r=>r.json());
 assert.equal(lateNotice.message.to,'super@example.com');assert.match(lateNotice.message.text,/late-payment/);
 
+// Stripe is the live payment path. Only a correctly signed event may record anything, an
+// unpaid "completed" event (a delayed payment method) must not mark a sponsor paid, and a
+// redelivered or second success event must not create a second task.
+const stripeSession='cs_test_workflowLate1';
+await fetch('http://127.0.0.1:9000/mrt_sponsor_payments/'+stripeSession+'.json?ns=mrt-local-audit',{method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({tourId:'tour-cancel-paid',sponsorId:'cancel-sp',status:'pending',provider:'stripe',amountCents:4975,checkoutSessionId:stripeSession})});
+const sendStripe=async(eventId,type,object,{secret='mrt-workflow-stripe-secret',signed=true}={})=>{
+ const body=JSON.stringify({id:eventId,type,data:{object}}), at=Math.floor(Date.now()/1000);
+ const v1=crypto.createHmac('sha256',secret).update(at+'.'+body).digest('hex');
+ return fetch(functionUrl('stripeWebhook'),{method:'POST',headers:{'Content-Type':'application/json',...(signed?{'Stripe-Signature':`t=${at},v1=${v1}`}:{})},body});
+};
+const stripePaid={id:stripeSession,payment_status:'paid',payment_intent:'pi_3WorkflowLate',amount_total:4975};
+const stripeRecord=()=>fetch('http://127.0.0.1:9000/mrt_sponsor_payments/'+stripeSession+'.json?ns=mrt-local-audit',{headers:{Authorization:'Bearer owner'}}).then(r=>r.json());
+assert.equal((await sendStripe('evt_unsigned','checkout.session.completed',stripePaid,{signed:false})).status,400);
+assert.equal((await sendStripe('evt_forged','checkout.session.completed',stripePaid,{secret:'wrong-secret'})).status,400);
+assert.equal((await stripeRecord()).status,'pending','unsigned or forged events must record nothing');
+assert.equal((await sendStripe('evt_unpaid','checkout.session.completed',{...stripePaid,payment_status:'unpaid'})).status,200);
+assert.equal((await stripeRecord()).status,'pending','a completed-but-unpaid session is not a payment');
+assert.equal((await sendStripe('evt_foreign','checkout.session.completed',{...stripePaid,id:'cs_test_someOtherProduct'})).status,200,'sessions from other products are acknowledged');
+for(const eventId of ['evt_paid','evt_paid','evt_async']) {
+ const result=await sendStripe(eventId,eventId==='evt_async'?'checkout.session.async_payment_succeeded':'checkout.session.completed',stripePaid);
+ assert.equal(result.status,200,await result.text());
+}
+const stripeStored=await stripeRecord();
+assert.equal(stripeStored.status,'paid');assert.equal(stripeStored.stripePaymentIntentId,'pi_3WorkflowLate');assert.equal(stripeStored.amountTotalCents,4975);assert.equal(stripeStored.needsReview,undefined);
+assert.equal((await sendStripe('evt_expired','checkout.session.expired',{id:stripeSession,payment_status:'unpaid'})).status,200);
+assert.equal((await stripeRecord()).status,'paid','a paid record is never downgraded');
+const stripePreview=await callable('deleteTour',{action:'preview',tourId:'tour-cancel-paid'});
+const stripeTasks=stripePreview.tasks.filter(t=>t.paymentId==='pi_3WorkflowLate');
+assert.equal(stripeTasks.length,1);assert.equal(stripeTasks[0].provider,'stripe');assert.equal(stripeTasks[0].paymentUrl,'https://dashboard.stripe.com/payments/pi_3WorkflowLate');
+assert.equal((await get(ref(db,'mrt_tours_public/tour-cancel-paid'))).exists(),false);
+const stripeNotice=await fetch('http://127.0.0.1:9000/mrt_email_outbox/cancelled_payment_'+stripeSession+'.json?ns=mrt-local-audit',{headers:{Authorization:'Bearer owner'}}).then(r=>r.json());
+assert.equal(stripeNotice.message.to,'super@example.com');assert.match(stripeNotice.message.text,/pi_3WorkflowLate/);
+// A charged total that differs from the plan is recorded as paid but flagged for a person.
+const stripeOdd='cs_test_workflowOdd1';
+await fetch('http://127.0.0.1:9000/mrt_sponsor_payments/'+stripeOdd+'.json?ns=mrt-local-audit',{method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({tourId:'tour-cancel-paid',sponsorId:'cancel-sp',status:'pending',provider:'stripe',amountCents:4975,checkoutSessionId:stripeOdd})});
+assert.equal((await sendStripe('evt_odd','checkout.session.completed',{id:stripeOdd,payment_status:'paid',payment_intent:'pi_3WorkflowOdd',amount_total:100})).status,200);
+const oddStored=await fetch('http://127.0.0.1:9000/mrt_sponsor_payments/'+stripeOdd+'.json?ns=mrt-local-audit',{headers:{Authorization:'Bearer owner'}}).then(r=>r.json());
+assert.equal(oddStored.status,'paid');assert.equal(oddStored.needsReview,true);
+
 // An old Square invoice must also retain payment follow-up after cancellation.
 await fetch('http://127.0.0.1:9000/mrt_invoices/late-square.json?ns=mrt-local-audit',{method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({tourId:'tour-cancel-paid',signupId:'late-square-signup',status:'pending',amountCents:9950})});
 await sendSquareInvoiceEvent('invoice.payment_made','PAID','late-square');

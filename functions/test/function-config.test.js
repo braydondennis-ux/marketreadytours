@@ -17,8 +17,16 @@ test("email-sending callables retain their provider secret", () => {
 });
 
 test("atomic writers have memory headroom and do not overlap requests in one instance", () => {
-  for (const name of ["saveTour", "deleteTour", "approveListingRequest", "approveSponsorSignup", "markSponsorPaid", "cloverWebhook", "squareWebhook", "createSponsorInvoice"]) {
+  for (const name of ["saveTour", "deleteTour", "approveListingRequest", "approveSponsorSignup", "markSponsorPaid", "stripeWebhook", "cloverWebhook", "squareWebhook", "createSponsorInvoice"]) {
     assert.equal(functions[name].__endpoint.availableMemoryMb, 1024, name);
     assert.equal(functions[name].__endpoint.concurrency, 1, name);
   }
+});
+
+test("sponsor checkout uses Stripe and no longer holds Clover credentials", () => {
+  const checkout = functions.createSponsorCheckout.__endpoint.secretEnvironmentVariables.map(secret => secret.key);
+  assert.deepEqual(checkout, ["MRT_STRIPE_API_KEY"]);
+  const webhook = functions.stripeWebhook.__endpoint.secretEnvironmentVariables.map(secret => secret.key);
+  assert.deepEqual(webhook, ["MRT_STRIPE_WEBHOOK_SECRET"]);
+  assert.ok(functions.stripeWebhook.__endpoint.httpsTrigger);
 });
