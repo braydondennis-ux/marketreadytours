@@ -85,7 +85,18 @@ const runtimeParam = (name) => ({value: () => process.env[name] || ""});
 const INSTANTLY_API_KEY = runtimeParam("MRT_INSTANTLY_API_KEY");
 const OUTBOUND_ALLOWLIST = runtimeParam("MRT_OUTBOUND_ALLOWLIST");
 const TRANSACTIONAL_EMAIL_URL = runtimeParam("MRT_TRANSACTIONAL_EMAIL_URL");
+/* Legacy link-signing value. It was a guessable placeholder in production, so it no longer
+   signs anything. It is still ACCEPTED for opt-out links only, so unsubscribe links in mail
+   already sent keep working; forging one can at worst opt an address out. */
 const SIGNING_SECRET = runtimeParam("MRT_SIGNING_SECRET");
+const LINK_SIGNING_KEY = defineSecret("MRT_LINK_SIGNING_KEY");
+
+/* Fails closed: a missing or short key must never sign or verify a link. */
+function linkSigningKey() {
+  const key = String(LINK_SIGNING_KEY.value() || "");
+  if (key.length < 32) throw new HttpsError("failed-precondition", "Link signing is not configured.");
+  return key;
+}
 
 const isEmulator = process.env.FUNCTIONS_EMULATOR === "true";
 const callableOptions = {
@@ -1381,15 +1392,17 @@ function daysBetweenYmd(fromYmd, toYmd) {
 
 function optOutToken(payload) {
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  const signature = stableHash(encoded, SIGNING_SECRET.value());
+  const signature = stableHash(encoded, linkSigningKey());
   return `${encoded}.${signature}`;
 }
 
 function parseOptOutToken(token) {
   const [encoded, signature] = String(token || "").split(".");
   if (!encoded || !signature) throw new HttpsError("invalid-argument", "Opt-out link is invalid.");
-  const expected = stableHash(encoded, SIGNING_SECRET.value());
-  if (!timingSafeTextEqual(expected, signature)) {
+  const legacy = SIGNING_SECRET.value();
+  const current = timingSafeTextEqual(stableHash(encoded, linkSigningKey()), signature);
+  const old = Boolean(legacy) && timingSafeTextEqual(stableHash(encoded, legacy), signature);
+  if (!current && !old) {
     throw new HttpsError("permission-denied", "Opt-out link is invalid.");
   }
   let payload;
@@ -1427,7 +1440,7 @@ async function instantlyRequest(path, {method = "GET", body} = {}) {
 }
 
 exports.launchCampaign = onCall(
-  callableOptions,
+  {...callableOptions, secrets: [...callableOptions.secrets, LINK_SIGNING_KEY]},
   async (request) => {
     assertSafeProject();
     const {uid} = assertAdmin(request);
@@ -1573,7 +1586,7 @@ exports.launchCampaign = onCall(
 );
 
 exports.optOut = onCall(
-  {...callableOptions, enforceAppCheck: false},
+  {...callableOptions, enforceAppCheck: false, secrets: [...callableOptions.secrets, LINK_SIGNING_KEY]},
   async (request) => {
     assertSafeProject();
     await enforceRateLimit("optOut", request, 20, 24 * 60 * 60 * 1000);
@@ -1773,7 +1786,7 @@ exports.markSponsorPaid = onCall({...callableOptions, ...atomicWriteOptions}, as
 
 function sponsorPayToken(payload) {
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  return `${encoded}.${stableHash(encoded, SIGNING_SECRET.value())}`;
+  return `${encoded}.${stableHash(encoded, linkSigningKey())}`;
 }
 
 function parseSponsorPayToken(token) {
@@ -1781,7 +1794,7 @@ function parseSponsorPayToken(token) {
   if (!encoded || !signature) {
     throw new HttpsError("invalid-argument", "This payment link is invalid.");
   }
-  if (!timingSafeTextEqual(stableHash(encoded, SIGNING_SECRET.value()), signature)) {
+  if (!timingSafeTextEqual(stableHash(encoded, linkSigningKey()), signature)) {
     throw new HttpsError("permission-denied", "This payment link is invalid.");
   }
   let payload;
@@ -1812,6 +1825,7 @@ async function loadPayableSponsor(tourId, sponsorId) {
 
 exports.createSponsorPaymentLink = onCall({
   ...callableOptions,
+  secrets: [...callableOptions.secrets, LINK_SIGNING_KEY],
 }, async (request) => {
   assertSafeProject();
   const {uid} = assertAdmin(request);
@@ -1863,7 +1877,7 @@ exports.createSponsorPaymentLink = onCall({
 
 exports.createSponsorCheckout = onCall({
   ...callableOptions,
-  secrets: [STRIPE_API_KEY],
+  secrets: [STRIPE_API_KEY, LINK_SIGNING_KEY],
 }, async (request) => {
   assertSafeProject();
   /* Deliberately NOT assertAdmin: the caller is the sponsor, who is anonymous. The signed

@@ -23,9 +23,16 @@ test("atomic writers have memory headroom and do not overlap requests in one ins
   }
 });
 
+test("link-signing functions hold the signing key without losing the email key", () => {
+  for (const name of ["launchCampaign", "optOut", "createSponsorPaymentLink"]) {
+    const keys = functions[name].__endpoint.secretEnvironmentVariables.map(secret => secret.key);
+    assert.deepEqual(keys, ["MRT_RESEND_API_KEY", "MRT_LINK_SIGNING_KEY"], name);
+  }
+});
+
 test("sponsor checkout uses Stripe and no longer holds Clover credentials", () => {
   const checkout = functions.createSponsorCheckout.__endpoint.secretEnvironmentVariables.map(secret => secret.key);
-  assert.deepEqual(checkout, ["MRT_STRIPE_API_KEY"]);
+  assert.deepEqual(checkout, ["MRT_STRIPE_API_KEY", "MRT_LINK_SIGNING_KEY"]);
   const webhook = functions.stripeWebhook.__endpoint.secretEnvironmentVariables.map(secret => secret.key);
   assert.deepEqual(webhook, ["MRT_STRIPE_WEBHOOK_SECRET"]);
   assert.ok(functions.stripeWebhook.__endpoint.httpsTrigger);

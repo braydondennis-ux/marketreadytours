@@ -434,8 +434,10 @@ const cancelled=await callable("deleteTour",cancelRequest);
 assert.deepEqual(await callable("deleteTour",cancelRequest),cancelled);
 assert.equal(cancelled.tour.cancelled,true);
 const encodedPay=Buffer.from(JSON.stringify({t:'tour-cancel-paid',s:'cancel-sp',p:'split',exp:Date.now()+60000})).toString('base64url');
-const closedPayToken=encodedPay+'.'+crypto.createHmac('sha256','mrt-workflow-signing-secret').update(encodedPay).digest('hex');
+const closedPayToken=encodedPay+'.'+crypto.createHmac('sha256','mrt-workflow-link-signing-key-0123456789abcdef').update(encodedPay).digest('hex');
 await callable('createSponsorCheckout',{token:closedPayToken},404);
+// A pay link signed with the retired legacy value must be refused outright (403, not 404).
+await callable('createSponsorCheckout',{token:encodedPay+'.'+crypto.createHmac('sha256','mrt-workflow-signing-secret').update(encodedPay).digest('hex')},403);
 
 assert.equal(cancelled.tour.cancellation.notificationEmail,"super@example.com","recipient must come from Auth");
 assert.equal((await get(ref(db,"mrt_tours_public/tour-cancel-paid"))).exists(),false);
