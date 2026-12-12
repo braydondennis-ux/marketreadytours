@@ -1103,7 +1103,10 @@ exports.sendAdminEmail = onCall(
   async (request) => {
     assertSafeProject();
     const {uid} = assertAdmin(request);
-    await enforceRateLimit("sendAdminEmail", request, 200, 24 * 60 * 60 * 1000);
+    /* Abuse ceiling, not a delivery quota. It was 200/day while Resend's free plan allowed 100:
+       an organizer's ~200-invitation sends hit the wall on 2026-12-03 and 2026-12-09. Resend is
+       now on a plan with no daily limit, so this only has to stop a runaway or hijacked session. */
+    await enforceRateLimit("sendAdminEmail", request, 1000, 24 * 60 * 60 * 1000);
     return idempotent("sendAdminEmail", uid, request.data?.requestId, async () => {
       // Evaluation reports use current private data and the listing's saved recipient.
       // Keep arbitrary client HTML disabled for ordinary admin emails.
