@@ -148,3 +148,31 @@ test("only a session that has actually collected money is fulfilled", () => {
   assert.equal(sessionRequiresFulfillment("charge.succeeded", paid), false);
   assert.equal(sessionRequiresFulfillment("checkout.session.completed", null), false);
 });
+
+test("a refund targets the payment in full and always carries an idempotency key", async () => {
+  const {createStripeRefund} = require("../lib/stripe");
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({url, init});
+    return {ok: true, status: 200, text: async () => JSON.stringify({id: "re_1", status: "succeeded", amount: 4975})};
+  };
+  const refund = await createStripeRefund({apiKey: "rk_test_x", paymentIntentId: "pi_3Abc", idempotencyKey: "mrt-tour-cancel-refund/cs_1", metadata: {tourId: "tour"}, fetchImpl});
+  assert.deepEqual(refund, {refundId: "re_1", status: "succeeded", amountCents: 4975});
+  assert.equal(calls[0].url, "https://api.stripe.com/v1/refunds");
+  assert.equal(calls[0].init.headers["Idempotency-Key"], "mrt-tour-cancel-refund/cs_1");
+  const body = new URLSearchParams(calls[0].init.body);
+  assert.equal(body.get("payment_intent"), "pi_3Abc");
+  assert.equal(body.get("amount"), null, "no amount: Stripe refunds what was actually charged");
+  assert.equal(body.get("metadata[tourId]"), "tour");
+  await assert.rejects(createStripeRefund({apiKey: "rk_test_x", paymentIntentId: "pi_3Abc", fetchImpl}), /idempotency key/);
+  await assert.rejects(createStripeRefund({apiKey: "rk_test_x", paymentIntentId: "cs_notAPayment", idempotencyKey: "k", fetchImpl}), /PaymentIntent/);
+});
+
+test("a refund Stripe rejects or reports as failed is an error, never a success", async () => {
+  const {createStripeRefund} = require("../lib/stripe");
+  const reply = (ok, status, body) => async () => ({ok, status, text: async () => JSON.stringify(body)});
+  const args = {apiKey: "rk_test_x", paymentIntentId: "pi_3Abc", idempotencyKey: "k"};
+  await assert.rejects(createStripeRefund({...args, fetchImpl: reply(false, 403, {error: {message: "The provided key does not have the required permissions"}})}), /403.*required permissions/);
+  await assert.rejects(createStripeRefund({...args, fetchImpl: reply(true, 200, {id: "re_2", status: "failed"})}), /not issued/);
+  assert.equal((await createStripeRefund({...args, fetchImpl: reply(true, 200, {id: "re_3", status: "pending", amount: 100})})).status, "pending");
+});

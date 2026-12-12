@@ -521,6 +521,37 @@ assert.equal((await sendStripe('evt_odd','checkout.session.completed',{id:stripe
 const oddStored=await fetch('http://127.0.0.1:9000/mrt_sponsor_payments/'+stripeOdd+'.json?ns=mrt-local-audit',{headers:{Authorization:'Bearer owner'}}).then(r=>r.json());
 assert.equal(oddStored.status,'paid');assert.equal(oddStored.needsReview,true);
 
+// Automatic Stripe refunds. A payment that lands after cancellation is refunded at once and
+// its task closes itself; redelivered events must not refund twice.
+const lateTask=(await callable('deleteTour',{action:'preview',tourId:'tour-cancel-paid'})).tasks.find(t=>t.paymentId==='pi_3WorkflowLate');
+assert.equal(lateTask.status,'resolved');assert.equal(lateTask.refundId,'re_emulated_pi_3WorkflowLate');assert.equal(lateTask.resolvedBy,'stripe-automatic');
+assert.match(lateTask.resolutionNote,/Refunded automatically through Stripe of \$49\.75/);
+const lateRefunded=await stripeRecord();
+assert.equal(lateRefunded.status,'paid');assert.equal(lateRefunded.stripeRefundId,'re_emulated_pi_3WorkflowLate');assert.equal(lateRefunded.refundedCents,4975);
+// A payment flagged for review is never refunded without a person.
+const oddTask=(await callable('deleteTour',{action:'preview',tourId:'tour-cancel-paid'})).tasks.find(t=>t.paymentId==='pi_3WorkflowOdd');
+assert.equal(oddTask.status,'pending');assert.equal(oddTask.autoRefund,undefined);assert.equal(oddTask.refundId,undefined);
+// Cancelling a live tour refunds its Stripe-paid sponsor; a refund Stripe rejects stays pending
+// with the reason, for manual handling.
+const putPending=(id,tourId,sponsorId)=>fetch('http://127.0.0.1:9000/mrt_sponsor_payments/'+id+'.json?ns=mrt-local-audit',{method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({tourId,sponsorId,status:'pending',provider:'stripe',amountCents:4975,checkoutSessionId:id})});
+await callable("saveTour",{tour:{...deletableTour,id:"tour-auto-refund",sponsors:[{id:"ok-sp",name:"Refundable Sponsor",paymentPlan:"split"},{id:"bad-sp",name:"Unrefundable Sponsor",paymentPlan:"split"}]},expectedVersion:0,requestId:requestId("auto-refund-create")});
+await putPending('cs_test_autoOk','tour-auto-refund','ok-sp');await putPending('cs_test_autoBad','tour-auto-refund','bad-sp');
+assert.equal((await sendStripe('evt_auto_ok','checkout.session.completed',{id:'cs_test_autoOk',payment_status:'paid',payment_intent:'pi_3AutoOk',amount_total:4975})).status,200);
+assert.equal((await sendStripe('evt_auto_bad','checkout.session.completed',{id:'cs_test_autoBad',payment_status:'paid',payment_intent:'pi_3RefundFails',amount_total:4975})).status,200);
+const autoPreview=await callable('deleteTour',{action:'preview',tourId:'tour-auto-refund'});
+assert.equal(autoPreview.tasks.length,2);assert.ok(autoPreview.tasks.every(t=>t.autoRefund===true&&t.status==='pending'),'nothing is refunded before the tour is cancelled');
+const autoRequest={action:'cancel',tourId:'tour-auto-refund',expectedVersion:autoPreview.version,previewKey:autoPreview.previewKey,acknowledgeRefunds:true,requestId:requestId('auto-refund-cancel')};
+await callable('deleteTour',{...autoRequest,acknowledgeRefunds:false,requestId:requestId('auto-refund-noack')},400);
+const autoCancelled=await callable('deleteTour',autoRequest);
+const autoTasks=autoCancelled.tour.cancellation.refundTasks;
+assert.equal(autoTasks.payment_cs_test_autoOk.status,'resolved');assert.equal(autoTasks.payment_cs_test_autoOk.refundId,'re_emulated_pi_3AutoOk');
+assert.equal(autoTasks.payment_cs_test_autoBad.status,'pending');assert.match(autoTasks.payment_cs_test_autoBad.autoRefundError,/emulated failure/);assert.equal(autoTasks.payment_cs_test_autoBad.refundId,undefined);
+assert.deepEqual(await callable('deleteTour',autoRequest),autoCancelled,'a retried cancel returns the same result');
+const autoNotice=await fetch('http://127.0.0.1:9000/mrt_email_outbox/cancellation_tour-auto-refund.json?ns=mrt-local-audit',{headers:{Authorization:'Bearer owner'}}).then(r=>r.json());
+assert.match(autoNotice.message.text,/refunded automatically in full/);
+// The failed one can still be closed by hand.
+await callable('deleteTour',{action:'resolve',tourId:'tour-auto-refund',taskId:'payment_cs_test_autoBad',resolutionNote:'Refunded by hand in Stripe',requestId:requestId('auto-refund-manual')});
+
 // An old Square invoice must also retain payment follow-up after cancellation.
 await fetch('http://127.0.0.1:9000/mrt_invoices/late-square.json?ns=mrt-local-audit',{method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({tourId:'tour-cancel-paid',signupId:'late-square-signup',status:'pending',amountCents:9950})});
 await sendSquareInvoiceEvent('invoice.payment_made','PAID','late-square');

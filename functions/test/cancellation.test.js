@@ -42,3 +42,14 @@ test('existing Clover payment records keep their Clover references',()=>{
  const [task]=Object.values(refundTasks(tour,{session:{tourId:'tour',sponsorId:'sp',status:'paid',provider:'clover',amountCents:4975,cloverPaymentId:'PAY123'}}));
  assert.equal(task.paymentId,'PAY123');assert.equal(task.paymentUrl,'https://www.clover.com/orders');assert.match(task.amountLabel,/Clover/);
 });
+
+test('a clean Stripe payment is marked for automatic refund; a flagged or id-less one is not',()=>{
+ const pay=(extra)=>({cs:{tourId:'tour',sponsorId:'sp',status:'paid',provider:'stripe',amountCents:4975,stripePaymentIntentId:'pi_3Abc',...extra}});
+ const [clean]=Object.values(refundTasks(tour,pay({})));
+ assert.equal(clean.autoRefund,true);assert.match(clean.amountLabel,/Refunded automatically in full/);
+ assert.equal(Object.values(refundTasks(tour,pay({needsReview:true})))[0].autoRefund,undefined);
+ assert.equal(Object.values(refundTasks(tour,pay({stripePaymentIntentId:''})))[0].autoRefund,undefined);
+ assert.equal(Object.values(refundTasks(tour,pay({provider:'clover',cloverPaymentId:'pi_3Abc'})))[0].autoRefund,undefined);
+ const message=cancellationMessage(tour,refundTasks(tour,pay({})),'organizer@example.com');
+ assert.match(message.text,/refunded automatically in full/);assert.doesNotMatch(message.text,/No refund has been issued/);
+});

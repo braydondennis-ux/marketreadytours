@@ -34,6 +34,9 @@ test("sponsor checkout uses Stripe and no longer holds Clover credentials", () =
   const checkout = functions.createSponsorCheckout.__endpoint.secretEnvironmentVariables.map(secret => secret.key);
   assert.deepEqual(checkout, ["MRT_STRIPE_API_KEY", "MRT_LINK_SIGNING_KEY"]);
   const webhook = functions.stripeWebhook.__endpoint.secretEnvironmentVariables.map(secret => secret.key);
-  assert.deepEqual(webhook, ["MRT_STRIPE_WEBHOOK_SECRET"]);
+  // The API key is there to refund a payment that arrives after its tour was cancelled.
+  assert.deepEqual(webhook, ["MRT_STRIPE_WEBHOOK_SECRET", "MRT_STRIPE_API_KEY"]);
+  const cancel = functions.deleteTour.__endpoint.secretEnvironmentVariables.map(secret => secret.key);
+  assert.deepEqual(cancel, ["MRT_RESEND_API_KEY", "MRT_STRIPE_API_KEY"]);
   assert.ok(functions.stripeWebhook.__endpoint.httpsTrigger);
 });

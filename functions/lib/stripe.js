@@ -25,6 +25,7 @@ const {SPONSOR_PLANS} = require("./clover");
 
 const STRIPE_API_BASE_URL = "https://api.stripe.com";
 const CHECKOUT_SESSIONS_PATH = "/v1/checkout/sessions";
+const REFUNDS_PATH = "/v1/refunds";
 const STRIPE_API_VERSION = "2026-11-18.endive";
 /* Groups these sessions in the Stripe Dashboard. A label, not a secret. */
 const INTEGRATION_IDENTIFIER = "mrt_sponsor_checkout_qhzvkbtw";
@@ -189,8 +190,56 @@ async function createStripeCheckoutSession({
   };
 }
 
+/* Refund a PaymentIntent in full. `idempotencyKey` is required: a cancel that is retried, or
+   a webhook that is redelivered, must never refund the same payment twice, and Stripe
+   returns the original refund for a repeated key. No amount is sent, so Stripe refunds
+   whatever was actually charged. */
+async function createStripeRefund({apiKey, paymentIntentId, idempotencyKey, metadata = {}, fetchImpl = fetch, timeoutMs = 15000}) {
+  if (!apiKey) throw new TypeError("Stripe API key is required");
+  if (!/^pi_[A-Za-z0-9_]+$/.test(String(paymentIntentId || ""))) throw new TypeError("A Stripe PaymentIntent id is required");
+  if (!idempotencyKey) throw new TypeError("A refund idempotency key is required");
+  const form = new URLSearchParams();
+  form.set("payment_intent", paymentIntentId);
+  form.set("reason", "requested_by_customer");
+  for (const [key, value] of Object.entries(metadata)) {
+    if (value != null && value !== "") form.set(`metadata[${key}]`, String(value).slice(0, 500));
+  }
+  const response = await fetchImpl(`${STRIPE_API_BASE_URL}${REFUNDS_PATH}`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${apiKey}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      "Stripe-Version": STRIPE_API_VERSION,
+      "Idempotency-Key": String(idempotencyKey).slice(0, 255),
+    },
+    body: form.toString(),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const text = await response.text();
+  let parsed = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch (error) {
+    parsed = null;
+  }
+  if (!response.ok) {
+    const detail = (parsed && parsed.error && parsed.error.message) || text.slice(0, 200);
+    const error = new Error(`Stripe refund failed (${response.status}): ${detail}`);
+    error.status = response.status;
+    throw error;
+  }
+  if (!parsed || !parsed.id) throw new Error("Stripe refund response was missing an id");
+  /* "failed" and "canceled" are returned with HTTP 200; they are not refunds. */
+  if (["failed", "canceled"].includes(parsed.status)) {
+    throw new Error(`Stripe refund ${parsed.id} was not issued (status ${parsed.status})`);
+  }
+  return {refundId: parsed.id, status: parsed.status || "pending", amountCents: Number.isFinite(parsed.amount) ? parsed.amount : null};
+}
+
 module.exports = {
   CHECKOUT_SESSIONS_PATH,
+  REFUNDS_PATH,
+  createStripeRefund,
   INTEGRATION_IDENTIFIER,
   SESSION_LIFETIME_SECONDS,
   STRIPE_API_BASE_URL,

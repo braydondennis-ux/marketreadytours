@@ -41,6 +41,7 @@ const {
 } = require("./lib/clover");
 const {
   createStripeCheckoutSession,
+  createStripeRefund,
   sessionRequiresFulfillment,
   verifyStripeWebhook,
 } = require("./lib/stripe");
@@ -868,7 +869,60 @@ exports.saveTour = onCall({...callableOptions, ...atomicWriteOptions, maxInstanc
   });
 });
 
-exports.deleteTour = onCall({...callableOptions, ...atomicWriteOptions}, async (request) => {
+/* Issue the automatic Stripe refunds owed on a cancelled tour, then record each result.
+
+   Runs AFTER the cancellation has committed, never inside it: a refund is an external,
+   irreversible call and must not be repeated by a transaction retry. The Stripe
+   idempotency key is derived from the checkout session, so calling this again for the same
+   tour (a retried cancel, a redelivered webhook) returns the original refund instead of
+   issuing a second one. A refund that fails leaves its task pending with the reason, so it
+   falls back to the manual path instead of being lost. */
+async function issueAutomaticRefunds(tourId) {
+  const tour = (await getDatabase().ref(`mrt_tours_private/${tourId}`).get()).val();
+  if (!tour?.cancelled) return;
+  const due = Object.values(tour.cancellation?.refundTasks || {})
+    .filter(task => task.autoRefund === true && task.status === 'pending' && !task.refundId);
+  for (const task of due) {
+    let refund = null; let failure = '';
+    try {
+      refund = isEmulator
+        ? emulatedStripeRefund(task)
+        : await createStripeRefund({
+          apiKey: STRIPE_API_KEY.value(), paymentIntentId: task.paymentId,
+          idempotencyKey: `mrt-tour-cancel-refund/${task.checkoutSessionId}`,
+          metadata: {tourId, sponsorId: task.sponsorId, reason: 'tour_cancelled'},
+        });
+    } catch (error) {
+      failure = String(error.message || error).slice(0, 300);
+      logger.error("Automatic Stripe refund failed; left for manual resolution", {tourId, taskId: task.id, error: failure});
+    }
+    await atomicState(state => {
+      const stored = state.mrt_tours_private?.[tourId]?.cancellation?.refundTasks?.[task.id];
+      if (!stored || stored.status !== 'pending') return state;
+      const now = Date.now();
+      if (!refund) { Object.assign(stored, {autoRefundError: failure, autoRefundFailedAt: now}); return state; }
+      const amount = Number.isFinite(refund.amountCents) ? ` of $${(refund.amountCents / 100).toFixed(2)}` : '';
+      /* null clears the fields: the database drops null values. */
+      Object.assign(stored, {status:'resolved', refundId:refund.refundId, refundStatus:refund.status, resolvedAt:now, resolvedBy:'stripe-automatic',
+        resolutionNote:`Refunded automatically through Stripe${amount} (${refund.refundId}).`, autoRefundError:null, autoRefundFailedAt:null});
+      const payment = state.mrt_sponsor_payments?.[task.checkoutSessionId];
+      if (payment) Object.assign(payment, {stripeRefundId:refund.refundId, refundStatus:refund.status, refundedAt:now,
+        ...(Number.isFinite(refund.amountCents) ? {refundedCents:refund.amountCents} : {})});
+      const tourState = state.mrt_tours_private[tourId];
+      tourState.version = Number(tourState.version || 0) + 1; tourState.updatedAt = now;
+      return state;
+    });
+  }
+}
+
+/* The emulator never reaches Stripe. A PaymentIntent id containing "RefundFails" stands in
+   for a refund Stripe rejects, so the fallback to manual resolution is exercised. */
+function emulatedStripeRefund(task) {
+  if (String(task.paymentId).includes('RefundFails')) throw new Error('Stripe refund failed (402): emulated failure');
+  return {refundId: `re_emulated_${task.paymentId}`, status: 'succeeded', amountCents: task.amountCents};
+}
+
+exports.deleteTour = onCall({...callableOptions, ...atomicWriteOptions, secrets: [...callableOptions.secrets, STRIPE_API_KEY]}, async (request) => {
   assertSafeProject();
   const {uid} = assertAdmin(request);
   const tourId = cleanText(request.data?.tourId, 128, "tourId", true);
@@ -923,6 +977,7 @@ exports.deleteTour = onCall({...callableOptions, ...atomicWriteOptions}, async (
       setStatePath(state, `mrt_email_outbox/${jobId}`, emailJob(jobId, cancellationMessage(saved, tasks, email), now));
       return state;
     });
+    if (action === 'cancel') await issueAutomaticRefunds(tourId);
     return {ok:true, cancelled:true, deleted:true, tour:(await getDatabase().ref(`mrt_tours_private/${tourId}`).get()).val()};
   });
 });
@@ -2394,7 +2449,7 @@ async function recordSponsorPayment(sessionId, {provider, eventId, eventType, pa
    acknowledged. Events for sessions this app did not create (the Stripe account may serve
    other products) are acknowledged and ignored, so Stripe does not retry them for days. */
 exports.stripeWebhook = onRequest(
-  {region: REGION, ...atomicWriteOptions, secrets: [STRIPE_WEBHOOK_SECRET]},
+  {region: REGION, ...atomicWriteOptions, secrets: [STRIPE_WEBHOOK_SECRET, STRIPE_API_KEY]},
   async (request, response) => {
     try {
       assertSafeProject();
@@ -2438,6 +2493,9 @@ exports.stripeWebhook = onRequest(
           paymentId: cleanText(typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id, 160, "payment id"),
           amountTotalCents: Number.isFinite(session.amount_total) ? session.amount_total : null,
         });
+        /* A payment that lands after its tour was cancelled is refunded straight away. A
+           no-op for a live tour. */
+        await issueAutomaticRefunds(payment.tourId);
         response.status(200).json({ok: true});
         return;
       }
