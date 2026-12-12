@@ -305,9 +305,14 @@ const signature = crypto
   .update(encoded)
   .digest("hex");
 await callable("optOut", {token: `${encoded}.${signature}`});
-// The retired legacy value may only opt out someone actually invited to that tour.
+// The retired legacy value may only opt out someone actually invited to that tour; a stranger gets the same reply but nothing is written.
 const strangerOptOut = Buffer.from(JSON.stringify({...optOutPayload, email: "never-invited@example.com"})).toString("base64url");
-await callable("optOut", {token: `${strangerOptOut}.${crypto.createHmac("sha256", "mrt-workflow-signing-secret").update(strangerOptOut).digest("hex")}`}, 403);
+await callable("optOut", {token: `${strangerOptOut}.${crypto.createHmac("sha256", "mrt-workflow-signing-secret").update(strangerOptOut).digest("hex")}`});
+{
+  const suppressions = (await (await fetch("http://127.0.0.1:9000/mrt_suppressions.json?ns=mrt-local-audit", {headers: {Authorization: "Bearer owner"}})).json()) || {};
+  assert.equal(Object.values(suppressions).some(entry => entry.email === "never-invited@example.com"), false, "a stranger must not be suppressed by a legacy link");
+  assert.equal(Object.values(suppressions).some(entry => entry.email === "campaign@example.com"), true, "the invited contact's legacy opt-out must still work");
+}
 const farFuture = Buffer.from(JSON.stringify({...optOutPayload, exp: Date.UTC(2030, 0, 1)})).toString("base64url");
 await callable("optOut", {token: `${farFuture}.${crypto.createHmac("sha256", "mrt-workflow-signing-secret").update(farFuture).digest("hex")}`}, 403);
 

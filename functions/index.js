@@ -1613,7 +1613,10 @@ exports.optOut = onCall(
         : null;
       const list = Array.isArray(invited) ? invited : Object.values(invited || {});
       if (!list.some((contact) => normalizeEmail(contact?.email) === email)) {
-        throw new HttpsError("permission-denied", "Opt-out link is invalid.");
+        /* Same answer as a real opt-out, so the link cannot be used to probe who was
+           invited to a tour. Nothing is written. */
+        logger.warn("Ignored legacy-signed opt-out for an address not invited to the tour", {tourId: payload.tourId || null});
+        return {ok: true};
       }
     }
     await getDatabase().ref(`mrt_suppressions/${suppressionKey}`).set({
