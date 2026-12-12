@@ -90,6 +90,9 @@ const TRANSACTIONAL_EMAIL_URL = runtimeParam("MRT_TRANSACTIONAL_EMAIL_URL");
    already sent keep working; forging one can at worst opt an address out. */
 const SIGNING_SECRET = runtimeParam("MRT_SIGNING_SECRET");
 const LINK_SIGNING_KEY = defineSecret("MRT_LINK_SIGNING_KEY");
+/* Opt-out links live 180 days, so no genuine legacy-signed link can expire after this.
+   2026-12-12 cutover + 180 days; past it the legacy value is accepted for nothing. */
+const LEGACY_OPT_OUT_SUNSET_MS = Date.UTC(2027, 5, 11);
 
 /* Fails closed: a missing or short key must never sign or verify a link. */
 function linkSigningKey() {
@@ -1405,6 +1408,7 @@ function parseOptOutToken(token) {
   if (!current && !old) {
     throw new HttpsError("permission-denied", "Opt-out link is invalid.");
   }
+  const legacySigned = !current;
   let payload;
   try {
     payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
@@ -1414,7 +1418,13 @@ function parseOptOutToken(token) {
   if (Number(payload.exp || 0) < Date.now()) {
     throw new HttpsError("deadline-exceeded", "Opt-out link has expired.");
   }
-  return payload;
+  if (payload.tourId != null && !/^[A-Za-z0-9_-]{1,128}$/.test(String(payload.tourId))) {
+    throw new HttpsError("invalid-argument", "Opt-out link is invalid.");
+  }
+  if (legacySigned && (Date.now() > LEGACY_OPT_OUT_SUNSET_MS || Number(payload.exp) > LEGACY_OPT_OUT_SUNSET_MS)) {
+    throw new HttpsError("permission-denied", "Opt-out link is invalid.");
+  }
+  return {...payload, legacySigned};
 }
 
 async function instantlyRequest(path, {method = "GET", body} = {}) {
@@ -1595,6 +1605,17 @@ exports.optOut = onCall(
     if (!isValidEmail(email)) throw new HttpsError("invalid-argument", "Email is invalid.");
     const suppressionKey = stableHash(email).slice(0, 48);
     const now = Date.now();
+    /* The legacy value is guessable, so a legacy-signed link may only opt out someone who was
+       actually invited to that tour. It cannot be used to suppress arbitrary addresses. */
+    if (payload.legacySigned) {
+      const invited = payload.tourId
+        ? (await getDatabase().ref(`mrt_tours_private/${payload.tourId}/campaignContacts`).get()).val()
+        : null;
+      const list = Array.isArray(invited) ? invited : Object.values(invited || {});
+      if (!list.some((contact) => normalizeEmail(contact?.email) === email)) {
+        throw new HttpsError("permission-denied", "Opt-out link is invalid.");
+      }
+    }
     await getDatabase().ref(`mrt_suppressions/${suppressionKey}`).set({
       email,
       reason: "not_interested",

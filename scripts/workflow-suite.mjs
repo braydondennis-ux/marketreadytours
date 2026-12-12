@@ -305,6 +305,11 @@ const signature = crypto
   .update(encoded)
   .digest("hex");
 await callable("optOut", {token: `${encoded}.${signature}`});
+// The retired legacy value may only opt out someone actually invited to that tour.
+const strangerOptOut = Buffer.from(JSON.stringify({...optOutPayload, email: "never-invited@example.com"})).toString("base64url");
+await callable("optOut", {token: `${strangerOptOut}.${crypto.createHmac("sha256", "mrt-workflow-signing-secret").update(strangerOptOut).digest("hex")}`}, 403);
+const farFuture = Buffer.from(JSON.stringify({...optOutPayload, exp: Date.UTC(2030, 0, 1)})).toString("base64url");
+await callable("optOut", {token: `${farFuture}.${crypto.createHmac("sha256", "mrt-workflow-signing-secret").update(farFuture).digest("hex")}`}, 403);
 
 await sendSquareInvoiceEvent("invoice.payment_made", "PAID");
 
