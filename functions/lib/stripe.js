@@ -1,7 +1,7 @@
 "use strict";
 
-/* Stripe Checkout adapter for sponsor payments. Replaces the Clover adapter (clover.js),
- * which stays only until Clover is switched off and any checkout opened there has settled.
+/* Stripe Checkout adapter for sponsor payments. Replaced the Clover adapter, which was
+ * removed in December 2026 when the Clover merchant account was closed.
  *
  * SHAPE
  *   Same three-step flow as before: the emailed link points at OUR page, the page asks
@@ -11,7 +11,7 @@
  *   inboxes keep working across the provider change.
  *
  * NO SDK
- *   One POST and one HMAC, written the same way as the Clover and Resend adapters so they can
+ *   One POST and one HMAC, written the same way as the Resend adapter so they can
  *   be tested without a network or an account. The API version is pinned per request, so a
  *   change to the account's default version cannot alter behaviour.
  *
@@ -21,7 +21,14 @@
 
 const crypto = require("node:crypto");
 const {cleanText, isValidEmail, normalizeEmail} = require("./domain");
-const {SPONSOR_PLANS} = require("./clover");
+/* Amounts are the single source of truth for what a sponsor is charged, and are looked up
+   server-side from the plan key. The client never supplies a price. Mirrors SPONSOR_PLANS in
+   square.js; keep the two in step. */
+const SPONSOR_PLANS = Object.freeze({
+  full: Object.freeze({key: "full", label: "Full Sponsor", amountCents: 19900}),
+  half: Object.freeze({key: "half", label: "Half (1/2) Sponsor", amountCents: 9950}),
+  split: Object.freeze({key: "split", label: "Quarter (1/4) Sponsor", amountCents: 4975}),
+});
 
 const STRIPE_API_BASE_URL = "https://api.stripe.com";
 const CHECKOUT_SESSIONS_PATH = "/v1/checkout/sessions";
@@ -243,6 +250,7 @@ module.exports = {
   INTEGRATION_IDENTIFIER,
   SESSION_LIFETIME_SECONDS,
   STRIPE_API_BASE_URL,
+  SPONSOR_PLANS,
   STRIPE_API_VERSION,
   createStripeCheckoutSession,
   parseStripeSignatureHeader,

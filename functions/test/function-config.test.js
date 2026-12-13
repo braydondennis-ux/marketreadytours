@@ -17,7 +17,7 @@ test("email-sending callables retain their provider secret", () => {
 });
 
 test("atomic writers have memory headroom and do not overlap requests in one instance", () => {
-  for (const name of ["saveTour", "deleteTour", "approveListingRequest", "approveSponsorSignup", "markSponsorPaid", "stripeWebhook", "cloverWebhook", "squareWebhook", "createSponsorInvoice"]) {
+  for (const name of ["saveTour", "deleteTour", "approveListingRequest", "approveSponsorSignup", "markSponsorPaid", "stripeWebhook", "squareWebhook", "createSponsorInvoice"]) {
     assert.equal(functions[name].__endpoint.availableMemoryMb, 1024, name);
     assert.equal(functions[name].__endpoint.concurrency, 1, name);
   }
@@ -30,7 +30,8 @@ test("link-signing functions hold the signing key without losing the email key",
   }
 });
 
-test("sponsor checkout uses Stripe and no longer holds Clover credentials", () => {
+test("sponsor checkout uses Stripe, and the Clover webhook is gone", () => {
+  assert.equal(functions.cloverWebhook, undefined);
   const checkout = functions.createSponsorCheckout.__endpoint.secretEnvironmentVariables.map(secret => secret.key);
   assert.deepEqual(checkout, ["MRT_STRIPE_API_KEY", "MRT_LINK_SIGNING_KEY"]);
   const webhook = functions.stripeWebhook.__endpoint.secretEnvironmentVariables.map(secret => secret.key);

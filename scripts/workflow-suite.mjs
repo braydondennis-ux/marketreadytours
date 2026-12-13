@@ -464,24 +464,6 @@ assert.match(notice.message.text,/No refund has been issued/);
 assert.match(notice.message.text,/Paid Sponsor/);
 assert.equal(notice.status,"pending");
 
-// A checkout opened before cancellation can still be paid. Capture it once and notify
-// the original canceling organizer, without republishing the cancelled tour.
-const lateSession='late-session';
-await fetch('http://127.0.0.1:9000/mrt_sponsor_payments/'+lateSession+'.json?ns=mrt-local-audit',{method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({tourId:'tour-cancel-paid',sponsorId:'cancel-sp',status:'pending',provider:'clover',amountCents:4975,checkoutSessionId:lateSession})});
-const event={type:'PAYMENT',id:'late-payment',status:'APPROVED',checkoutSessionId:lateSession};
-const raw=JSON.stringify(event), ts=Math.floor(Date.now()/1000);
-const sig=crypto.createHmac('sha256','mrt-workflow-clover-secret').update(ts+'.'+raw).digest('hex');
-for(let i=0;i<2;i++) {
- const result=await fetch(functionUrl('cloverWebhook'),{method:'POST',headers:{'Content-Type':'application/json','Clover-Signature':`t=${ts},v1=${sig}`},body:raw});
- assert.equal(result.status,200,await result.text());
-}
-const latePreview=await callable('deleteTour',{action:'preview',tourId:'tour-cancel-paid'});
-assert.equal(latePreview.tasks.filter(t=>t.paymentId==='late-payment').length,1);
-assert.equal(latePreview.tasks.find(t=>t.paymentId==='late-payment').status,'pending');
-assert.equal((await get(ref(db,'mrt_tours_public/tour-cancel-paid'))).exists(),false);
-const lateNotice=await fetch('http://127.0.0.1:9000/mrt_email_outbox/cancelled_payment_late-session.json?ns=mrt-local-audit',{headers:{Authorization:'Bearer owner'}}).then(r=>r.json());
-assert.equal(lateNotice.message.to,'super@example.com');assert.match(lateNotice.message.text,/late-payment/);
-
 // Stripe is the live payment path. Only a correctly signed event may record anything, an
 // unpaid "completed" event (a delayed payment method) must not mark a sponsor paid, and a
 // redelivered or second success event must not create a second task.

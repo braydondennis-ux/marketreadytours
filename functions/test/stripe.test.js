@@ -176,3 +176,15 @@ test("a refund Stripe rejects or reports as failed is an error, never a success"
   await assert.rejects(createStripeRefund({...args, fetchImpl: reply(true, 200, {id: "re_2", status: "failed"})}), /not issued/);
   assert.equal((await createStripeRefund({...args, fetchImpl: reply(true, 200, {id: "re_3", status: "pending", amount: 100})})).status, "pending");
 });
+
+test("plan amounts are server-side and match the published tiers", () => {
+  const {SPONSOR_PLANS, sponsorPlanDetails} = require("../lib/stripe");
+  assert.equal(sponsorPlanDetails("full").amountCents, 19900);
+  assert.equal(sponsorPlanDetails("half").amountCents, 9950);
+  assert.equal(sponsorPlanDetails("split").amountCents, 4975);
+  // Case-insensitive, but never invented.
+  assert.equal(sponsorPlanDetails("FULL").key, "full");
+  assert.throws(() => sponsorPlanDetails("free"), /Unsupported sponsorship payment plan/);
+  assert.throws(() => sponsorPlanDetails(""), /Unsupported sponsorship payment plan/);
+  assert.equal(Object.keys(SPONSOR_PLANS).length, 3);
+});

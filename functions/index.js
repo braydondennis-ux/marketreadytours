@@ -36,12 +36,9 @@ const {
   sponsorPlanDetails,
 } = require("./lib/square");
 const {
-  cloverPlanDetails,
-  verifyCloverWebhook,
-} = require("./lib/clover");
-const {
   createStripeCheckoutSession,
   createStripeRefund,
+  sponsorPlanDetails: checkoutPlanDetails,
   sessionRequiresFulfillment,
   verifyStripeWebhook,
 } = require("./lib/stripe");
@@ -77,9 +74,6 @@ const SQUARE_LOCATION_ID = defineSecret("MRT_SQUARE_LOCATION_ID");
    sandbox-only. */
 const STRIPE_API_KEY = defineSecret("MRT_STRIPE_API_KEY");
 const STRIPE_WEBHOOK_SECRET = defineSecret("MRT_STRIPE_WEBHOOK_SECRET");
-/* Clover no longer starts checkouts. cloverWebhook and its secret stay only so a checkout
-   opened before the switch can still be recorded; remove both once Clover is closed. */
-const CLOVER_WEBHOOK_SECRET = defineSecret("MRT_CLOVER_WEBHOOK_SECRET");
 /* Resend — the transactional email sender, replacing the legacy Gmail SMTP path. */
 const RESEND_API_KEY = defineSecret("MRT_RESEND_API_KEY");
 const runtimeParam = (name) => ({value: () => process.env[name] || ""});
@@ -370,7 +364,7 @@ async function metadataIdToken(audience) {
 
    Payment fields are therefore carried over from the PREVIOUS server-side record, matched by
    sponsor id, and default to unpaid. A brand-new tour has no previous record, so its sponsors
-   are always unpaid no matter what the client sends. Only markSponsorPaid and the Clover
+   are always unpaid no matter what the client sends. Only markSponsorPaid and the Stripe
    webhook — which write mrt_tours_private directly — can move a sponsor into the paid state. */
 const SPONSOR_PAYMENT_FIELDS = ["paid", "paymentStatus", "paymentMethod", "paidAt", "paymentRef"];
 
@@ -1920,7 +1914,7 @@ exports.createSponsorPaymentLink = onCall({
     const tourId = cleanText(request.data?.tourId, 128, "tourId", true);
     const sponsorId = cleanText(request.data?.sponsorId, 128, "sponsorId", true);
     const plan = cleanText(request.data?.plan, 40, "plan", true);
-    const details = cloverPlanDetails(plan); // rejects unknown plans before anything is sent
+    const details = checkoutPlanDetails(plan); // rejects unknown plans before anything is sent
     const {tour, sponsor} = await loadPayableSponsor(tourId, sponsorId);
     const tourName = cleanText(tour.name, 160, "tour name", true);
     const amount = `$${(details.amountCents / 100).toFixed(2)}`;
@@ -1978,7 +1972,7 @@ exports.createSponsorCheckout = onCall({
 
   const payload = parseSponsorPayToken(request.data?.token);
   const {tour, sponsor} = await loadPayableSponsor(payload.t, payload.s);
-  const details = cloverPlanDetails(payload.p);
+  const details = checkoutPlanDetails(payload.p);
 
   /* These are cosmetic. The webhook is what actually records payment — a sponsor who never
      returns to the success URL is still marked paid, and hitting the success URL without
@@ -2405,8 +2399,8 @@ exports.instantlyWebhook = onRequest(
   },
 );
 
-/* Marks a sponsor paid from a verified provider event. Shared by stripeWebhook and the
-   retiring cloverWebhook so both record a payment identically.
+/* Marks a sponsor paid from a verified provider event. Provider-neutral: Stripe is the only live
+   caller, and records written by the retired Clover webhook keep the same shape.
    Providers deliver the same event more than once, and Stripe may deliver two different
    events for one payment, so this is keyed on our own payment record: once it is `paid`
    every later call is a no-op. The tour, sponsor and plan come from that record, never from
@@ -2520,159 +2514,6 @@ exports.stripeWebhook = onRequest(
       response.status(200).json({ok: true});
     } catch (error) {
       webhookFailure(response, error, "stripe");
-    }
-  },
-);
-
-/* RETIRING — Clover no longer starts checkouts; see stripeWebhook above. Kept so a Clover
-   checkout opened before the switch is still recorded.
-   The authoritative signal that a sponsorship is paid.
-   Not the browser redirect: a sponsor who closes the tab after paying is still recorded, and
-   a forged success URL records nothing. Clover may deliver the same event more than once, so
-   replays are claimed in mrt_webhook_events/clover/{id} and ignored. */
-exports.cloverWebhook = onRequest(
-  {region: REGION, ...atomicWriteOptions, secrets: [CLOVER_WEBHOOK_SECRET]},
-  async (request, response) => {
-    try {
-      assertSafeProject();
-      const event = request.body || {};
-
-      /* Clover verifies the callback URL when it is first registered, BEFORE any signing
-         secret exists — so that request is necessarily unsigned and must be answered before
-         the signature check, or registration fails with "Webhook url verification failed".
-         Echoing the code back is safe: the request carries no payment data, changes no state,
-         and cannot mark anything paid. The code is logged so it can be pasted into Clover's
-         dashboard if they ask for it rather than auto-verifying. */
-      const verificationCode = cleanText(event.verificationCode, 200, "verification code");
-      if (verificationCode) {
-        logger.info("Clover webhook verification request", {verificationCode});
-        response.status(200).json({verificationCode});
-        return;
-      }
-
-      const signatureHeader = request.get("clover-signature") || request.get("Clover-Signature");
-
-      /* No signature means this cannot be a payment notification — Clover signs those. It is
-         a registration probe, so acknowledge it. Nothing is read from the body and no state
-         changes, so a forged unsigned request achieves nothing but a 200. Rejecting these is
-         what made URL registration fail with "Webhook url verification failed". */
-      if (!signatureHeader) {
-        response.status(200).json({ok: true});
-        return;
-      }
-
-      if (!verifyCloverWebhook(
-        request.rawBody,
-        signatureHeader,
-        CLOVER_WEBHOOK_SECRET.value(),
-      )) {
-        logger.warn("Clover webhook: signature present but invalid", {
-          signaturePrefix: String(signatureHeader).slice(0, 24),
-          bodyKeys: Object.keys(event || {}).join(","),
-        });
-        response.status(401).send("invalid signature");
-        return;
-      }
-
-      /* Clover's real payment event, observed 2026-08-11:
-           {"type":"PAYMENT","id":"HH9WJGZHFJAFE","merchantId":"THMY50ENDR0T1",
-            "created":1786486997.237,"status":"APPROVED","message":"Approved for 4975",
-            "checkoutSessionId":"88f9af83-b1aa-4b36-a7bf-b58a4c73731f"}
-         The documented field names were correct. Its verification/test ping is {"test":"dummy"}.
-
-         NOTE: Clover sends NO webhook when a payment is VOIDED or REFUNDED — confirmed by
-         voiding that transaction and observing no event. Reversals are therefore invisible
-         here, and a refunded sponsor stays marked paid until an admin clicks Mark Unpaid. */
-
-      /* Clover sends SIGNED verification and test pings that carry no checkout session.
-         Requiring one threw a TypeError and returned 500, which Clover surfaced as
-         "Webhook url verification failed". Acknowledge anything without a session id —
-         there is nothing to reconcile, so there is nothing to do. */
-      let sessionId = cleanText(
-        event.checkoutSessionUuid || event.checkoutSessionId || event.data?.checkoutSessionId,
-        160, "checkout session id",
-      );
-
-      /* Clover's test ping is only {"test":"dummy"}, so a REAL payment event's field names
-         have never been observed — the names above come from their documentation. If none
-         match, fall back to scanning every string in the payload for one that equals a
-         checkout session we are actually waiting on. Nothing is trusted from the payload
-         except the id itself: the amount, tour and sponsor all come from our own record. */
-      if (!sessionId) {
-        const candidates = [];
-        const walk = (node, depth) => {
-          if (depth > 4 || node == null) return;
-          if (typeof node === "string") { candidates.push(node); return; }
-          if (Array.isArray(node)) { node.forEach((v) => walk(v, depth + 1)); return; }
-          if (typeof node === "object") Object.values(node).forEach((v) => walk(v, depth + 1));
-        };
-        walk(event, 0);
-        for (const candidate of candidates) {
-          if (!/^[A-Za-z0-9-]{8,160}$/.test(candidate)) continue;
-          const hit = (await getDatabase().ref(`mrt_sponsor_payments/${candidate}`).get()).val();
-          if (hit && hit.status === "pending") {
-            sessionId = candidate;
-            logger.warn("Clover webhook: session id found by fallback scan, not by field name", {
-              sessionId, bodyKeys: Object.keys(event || {}).join(","),
-            });
-            break;
-          }
-        }
-      }
-
-      if (!sessionId) {
-        logger.info("Clover webhook: no checkout session on this event — acknowledging", {
-          type: event.type || "(none)",
-        });
-        response.status(200).json({ok: true});
-        return;
-      }
-      const eventId = cleanText(
-        event.id || event.paymentUuid || `${sessionId}:${event.status || "unknown"}`,
-        160, "event id", true,
-      );
-
-      const paymentRef = getDatabase().ref(`mrt_sponsor_payments/${sessionId}`);
-      const payment = (await paymentRef.get()).val();
-      if (!payment) {
-        logger.warn("Clover webhook for an unknown checkout session", {sessionId});
-        response.status(204).send();
-        return;
-      }
-
-      /* Clover documents status as APPROVED/DECLINED but a real event has never been seen,
-         so a few plausible aliases are accepted. The default stays NOT-approved: an
-         unrecognised status leaves the sponsor unpaid, which an admin can correct with Mark
-         Paid. The opposite default would mark sponsors paid on an event we did not
-         understand, so the conservative direction is deliberate. */
-      const statusText = String(
-        event.status || event.paymentStatus || event.result || "",
-      ).toUpperCase();
-      const approved = ["APPROVED", "SUCCESS", "PAID", "SUCCEEDED"].includes(statusText);
-      if (!approved) {
-        logger.warn("Clover webhook: event not treated as approved", {
-          sessionId, statusText: statusText || "(none)",
-        });
-        if (payment.status === 'paid') { response.status(200).send("ok"); return; }
-        await paymentRef.update({
-          status: "declined",
-          providerStatus: cleanText(event.status, 40, "status"),
-          updatedAt: Date.now(),
-        });
-        response.status(200).send("ok");
-        return;
-      }
-
-      await recordSponsorPayment(sessionId, {
-        provider: "clover",
-        eventId,
-        eventType: event.type || "unknown",
-        paymentId: cleanText(event.paymentUuid || event.paymentId || event.id, 160, "payment id"),
-      });
-
-      response.status(200).send("ok");
-    } catch (error) {
-      webhookFailure(response, error, "clover");
     }
   },
 );
