@@ -169,6 +169,13 @@ validates with `cleanText(..., required=true)`, which throws a plain `TypeError`
 `HttpsError`. The user sees only "INTERNAL" and the real message is in Cloud Logging. When a
 callable fails inexplicably, read the logs before theorising.
 
+**Sponsor payments run on Stripe, and cancelling a tour refunds them automatically.** Since
+2026-12-12; Clover is removed. The restricted key needs Charges and Refunds: Write as well as
+Checkout Sessions: Write. A 404 for a made-up Stripe object does not show a permission is
+present: the first live refund failed with a 403 after that probe. Never write a tour straight
+to `mrt_tours_private` without its `mrt_tours_public` copy; `processReminders` logs an error
+every five minutes until they match. See the December 12 section of `HANDOFF.md`.
+
 **`gcloud` is not on the PATH, and credentials expire roughly daily.** The SDK lives at
 `/opt/homebrew/share/google-cloud-sdk/bin/gcloud` — Homebrew never symlinked it, so the bare name
 is "command not found". Export it first:

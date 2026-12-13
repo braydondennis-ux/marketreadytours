@@ -1,5 +1,16 @@
 # MarketReady Tours — open items
 
+**December 12 Stripe follow-ups** (see the December 12 section of `HANDOFF.md`):
+- Delete the unused Clover secrets from Secret Manager once the bank confirms the account is
+  closed.
+- Cancelling a tour took 18.5 seconds in production. The dialog now says to stay on the page,
+  but the time has not been broken down; this is the same whole-database transaction named in
+  the November 23 priority below.
+- The price a sponsor pays comes from the signed pay link, not from the sponsor record. A link
+  made before a plan change charges the old amount for as long as the link is valid.
+- 39 past sponsors are marked unpaid. Not verified; likely paid outside the app.
+- A refund issued by hand in the Stripe dashboard is not reflected in the app.
+
 _Updated 2026-10-29. Production is live; see `CLAUDE.md` for what you are cleared to do._
 
 Verified items note how they were confirmed, so nobody has to re-derive it.
@@ -183,12 +194,12 @@ October 22 audit, including failure reproduction and the repeatable snapshot che
 - **Square still posts webhooks at production.** `squareWebhook` took 35 signed-but-rejected
   POSTs in the 7 days to 2026-08-22, all HTTP 403, all from Square's own IP `34.202.99.168`
   (`Square Connect v2`), roughly every 1-4 hours. Rejection is correct — payments moved to
-  Clover — but the webhook subscription was never removed on Square's side, so each hit
+  Clover, then to Stripe in December 2026 — but the webhook subscription was never removed on Square's side, so each hit
   cold-starts a container for nothing. Remove the subscription in the Square dashboard.
 
 - **Refunded sponsors stay publicly visible.** Marking paid is what publishes a sponsor; a
-  refund in Clover does not unmark them. Also, **Clover sends no webhook on void** — a voided
-  payment stays marked paid until someone unmarks it by hand. Verified 2026-08-11.
+  refund does not unmark them, whether issued automatically on cancellation or by hand in
+  Stripe. (Under Clover, voids sent no webhook either. Verified 2026-08-11.)
 - **Email footer says `marketreadytours@gmail.com`.** Should be a domain address.
 - **Purge-on-deploy is dormant.** `.github/workflows/pages.yml` has the step; it no-ops until
   `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_API_TOKEN` exist as repository secrets. Setting those

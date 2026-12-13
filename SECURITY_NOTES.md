@@ -35,8 +35,11 @@ by array position). Backup of the node as deleted: `.mrt-backups/mrt_tours-2026-
 - Public intake has validation, a honeypot, per-user/IP rate limiting, idempotency, payload caps.
 - Outbound email, Instantly, reminders, invoice creation, and payment state are server-owned.
 - Opt-outs use expiring signed tokens; the email address is not accepted as authority.
-- Sponsor payment status is set by a signature-checked webhook, not a UI toggle. Clover's
-  signature is HMAC-SHA256 over `` `${timestamp}.${rawBody}` ``.
+- Sponsor payment status is set by a signature-checked webhook, not a UI toggle. Since
+  2026-12-12 that is `stripeWebhook`: Stripe's `Stripe-Signature` header, HMAC-SHA256 over
+  `` `${timestamp}.${rawBody}` ``, with a five-minute tolerance.
+- Refunds are issued only by the server, only for a cancelled tour, and only for the payment
+  recorded against that tour. The Stripe key is a restricted key.
 - App Check is **enforced** on remote callables (`enforceAppCheck: !isEmulator`). Verified
   2026-08-12: an unattested caller gets `UNAUTHENTICATED`, and the request never reaches
   handler code.
@@ -58,8 +61,9 @@ by array position). Backup of the node as deleted: `.mrt-backups/mrt_tours-2026-
 Held in Google Secret Manager, bound to functions at deploy time. Never in source, never pasted
 into chat — set them with `firebase functions:secrets:set`.
 
-`MRT_RESEND_API_KEY` (send-only, so it cannot list past messages), `CLOVER_API_TOKEN`,
-`CLOVER_MERCHANT_ID`, `CLOVER_WEBHOOK_SECRET`, `MRT_SIGNING_SECRET`, plus the Square Sandbox
+`MRT_RESEND_API_KEY` (send-only, so it cannot list past messages), `MRT_STRIPE_API_KEY`,
+`MRT_STRIPE_WEBHOOK_SECRET`, `MRT_LINK_SIGNING_KEY`, the three Clover secrets (unused since
+2026-12-12; delete once the account is closed), plus the Square Sandbox
 values described in `docs/SQUARE-SANDBOX.md`.
 
 `MRT_RESEND_API_KEY` is declared on shared email-capable `callableOptions`. Data-only

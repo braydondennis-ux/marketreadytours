@@ -1,5 +1,36 @@
 # MarketReady Tours — Engineering Handoff
 
+## December 12, 2026: sponsor payments moved from Clover to Stripe
+
+The Clover merchant account is being closed by the bank, so sponsor checkout now runs on
+Stripe Checkout. Where older sections below say payments run on Clover, this section wins.
+
+- **Flow.** `createSponsorPaymentLink` signs a pay link; `createSponsorCheckout` opens a Stripe
+  Checkout Session (`functions/lib/stripe.js`, plain HTTPS, no SDK); `stripeWebhook` marks the
+  sponsor paid on `checkout.session.completed` or `checkout.session.async_payment_succeeded`,
+  and only when `payment_status` is not `unpaid`. Verified with a real card payment.
+- **Automatic refunds.** Cancelling a tour refunds each Stripe-paid sponsor in full
+  (`issueAutomaticRefunds` in `functions/index.js`). A payment flagged `needsReview`, and any
+  payment recorded under Clover, stays a manual refund task. A refund Stripe refuses leaves the
+  task pending with the reason, and the cancelled-tour dialog has **Retry automatic refund**
+  (`deleteTour` action `retryRefunds`). Retries reuse the idempotency key
+  `mrt-tour-cancel-refund/<checkout session id>`, so a payment cannot be refunded twice.
+  Verified live through the retry path; refund at the moment of cancelling has run only in the
+  emulator suite.
+- **Secrets.** `MRT_STRIPE_API_KEY` (a restricted key; it needs Checkout Sessions: Write and
+  Charges and Refunds: Write), `MRT_STRIPE_WEBHOOK_SECRET`, and `MRT_LINK_SIGNING_KEY` (signs
+  pay links and opt-out links). Opt-out links signed with the old placeholder secret are still
+  honoured until 2027-06-11; old pay links are not.
+- **Clover is removed from the code.** `cloverWebhook`, `functions/lib/clover.js` and their
+  tests are gone (`a48ccad`). No Clover checkout was pending. The five payments taken through
+  Clover keep their records. The Clover secrets still exist in Secret Manager, bound to
+  nothing; delete them once the bank confirms the account is closed.
+- **Function count is 30**: `stripeWebhook` was added and `cloverWebhook` deleted.
+- `createSponsorCheckout` keeps one warm instance (`minInstances: 1`), which cut the wait for
+  the checkout page from about 4.5 seconds to under one.
+- **Trap.** A 404 from Stripe for a made-up object does not show that a restricted key has a
+  permission. The first live refund failed with a 403 after exactly that probe.
+
 _Updated 2026-11-03. Read this entire file before acting._
 
 **Current state.** The refresh is **LIVE** (cutover 2026-08-10) and edge-cached. Since
