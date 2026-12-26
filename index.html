@@ -178,7 +178,7 @@ body.mrt-rating-active .mrt-syncpill[data-idle="true"]{display:none!important}
   body.mrt-desktop .mrt-list-sponsors{ grid-column:1 / -1 !important; }
   /* Dashboard tour cards: stack thumbnails above a full-width "Open Tour" button (matches mock) */
   body.mrt-desktop .mrt-tourcard-foot{ flex-direction:column !important; align-items:stretch !important; }
-  body.mrt-desktop .mrt-tourcard-thumbs{ flex-wrap:wrap !important; }
+  body.mrt-desktop .mrt-tourcard-thumbs{ flex-wrap:wrap !important; align-content:flex-start; }
   body.mrt-desktop .mrt-tourcard-open{ width:100% !important; padding:13px 0 !important; font-size:15px !important; }
   /* refine pass: chrome + desktop-layout fixes */
   body.mrt-desktop .mrt-tabbar{ display:none !important; }        /* bottom tab bar is mobile-only */
@@ -219,7 +219,10 @@ body.mrt-rating-active .mrt-syncpill[data-idle="true"]{display:none!important}
   body.mrt-desktop .mrt-seg--capped{ max-width:1200px !important; margin-left:auto !important; margin-right:auto !important; }
   body.mrt-desktop .mrt-list-tours{ align-items:stretch !important; }
   body.mrt-desktop .mrt-list-tours > .mrt-card{ display:flex !important; flex-direction:column !important; }
-  body.mrt-desktop .mrt-tourcard-foot{ margin-top:auto !important; }
+  /* Cards in a row share one height. The foot fills it: photos start top-left, spare room sits
+     below them, and the buttons still line up along the bottom. */
+  body.mrt-desktop .mrt-tourcard-foot{ flex:1 1 auto; }
+  body.mrt-desktop .mrt-tourcard-open{ margin-top:auto; }
 }
 /* Mobile: compact "Open" label (icon carries the rest); desktop restores "Open Tour" */
 .mrt-tourcard-open .mrt-open-full{ display:none; }
@@ -456,6 +459,12 @@ body.mrt-rating-active #mrt-a2hs{display:none!important;}
 }
 @media (max-width:359px){.mrt-photo-thumb{display:none;}}
 .mrt-tourcard-open{min-height:44px;}
+.mrt-more-pill{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));z-index:199;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 18px;border:1px solid var(--mrt-hair);border-radius:var(--mrt-radius-pill);background:#fff;color:var(--mrt-navy);font:600 14px/1 var(--mrt-font-body);white-space:nowrap;cursor:pointer;box-shadow:0 1px 2px rgba(16,26,54,.06),0 8px 24px rgba(16,26,54,.14);opacity:0;visibility:hidden;transform:translate(-50%,8px);transition:opacity .22s ease,transform .22s ease,visibility 0s linear .22s,background .15s ease;}
+.mrt-more-pill.is-on{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .22s ease,transform .22s ease,visibility 0s,background .15s ease;}
+.mrt-more-pill:hover{background:var(--mrt-cream);}
+.mrt-more-pill:focus-visible{outline:2px solid var(--mrt-navy);outline-offset:3px;}
+@media (min-width:1024px){.mrt-more-pill{bottom:28px;}}
+@media (prefers-reduced-motion:reduce){.mrt-more-pill,.mrt-more-pill.is-on{transition:none;transform:translate(-50%,0);}}
 @media (max-width:1023px){.mrt-campaign-logo{display:none!important;}}
 /* Phones: the four organizer buttons keep their hint for screen readers and drop it on screen. */
 @media (max-width:600px){
@@ -12417,7 +12426,10 @@ function ToursDashboard(_ref26) {
         alignItems: "center",
         gap: 12
       }
-    }, (tour.listings || []).length > 0 && /*#__PURE__*/React.createElement("div", {
+    }, (tour.listings || []).length === 0 ? /*#__PURE__*/React.createElement("div", {
+      className: "mrt-tourcard-empty",
+      style: { flex: "1 1 auto", minWidth: 0, fontSize: 14, lineHeight: 1.4, color: "var(--mrt-muted)" }
+    }, "No homes added yet") : /*#__PURE__*/React.createElement("div", {
       className: "mrt-tourcard-thumbs",
       style: {
         display: "flex",
@@ -16873,24 +16885,32 @@ ov.focus();
 window._initScrollIndicator=function(){
 var ind=document.getElementById("scroll-ind");
 if(ind)ind.remove();
-ind=document.createElement("div");
+ind=document.createElement("button");
+ind.type="button";
 ind.id="scroll-ind";
-ind.style.cssText="position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#2F44A0,#101A36);color:#fff;padding:7px 20px 6px;border-radius:16px;font-size:13px;font-weight:600;letter-spacing:.2px;cursor:pointer;z-index:199;box-shadow:0 4px 16px rgba(47,68,160,.35);display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.1;opacity:0;transition:opacity .3s;pointer-events:none;font-family:'DM Sans',system-ui,sans-serif";
-ind.innerHTML='<span>More Tours</span><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block;opacity:.9"><path d="m6 9 6 6 6-6"/></svg>';
-ind.onclick=function(){window.scrollBy({top:300,behavior:"smooth"})};
-document.body.appendChild(ind);
-var check=function(){
-var sh=document.documentElement.scrollHeight;
-var st=window.pageYOffset||document.documentElement.scrollTop;
-var ch=window.innerHeight;
-var onDash=(location.hash===""||location.hash==="#/"||location.hash==="#");
-if(onDash&&sh>ch+100&&st<sh-ch-80){
-ind.style.opacity="1";ind.style.pointerEvents="auto";
-}else{
-ind.style.opacity="0";ind.style.pointerEvents="none";
-}
+ind.className="mrt-more-pill";
+ind.innerHTML='<span></span><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
+var label=ind.firstChild;
+/* Tours whose card starts below what is visible (the phone tab bar covers the last 76px). */
+var below=function(){
+var edge=window.innerHeight-(window.innerWidth<1024?76:0)-40;
+return Array.prototype.filter.call(document.querySelectorAll(".mrt-tourcard-head"),function(h){return h.getBoundingClientRect().top>edge;});
 };
-window.addEventListener("scroll",check);
+ind.onclick=function(){
+var next=below()[0];if(!next)return;
+var calm=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+window.scrollBy({top:next.getBoundingClientRect().top-88,behavior:calm?"auto":"smooth"});
+};
+document.body.appendChild(ind);
+/* A hint, not a fixture: shown at the top of the list, gone once the visitor scrolls. */
+var check=function(){
+var onDash=(location.hash===""||location.hash==="#/"||location.hash==="#");
+var n=onDash&&window.pageYOffset<60?below().length:0;
+if(n){var t=n+" more tour"+(n===1?"":"s");if(label.textContent!==t)label.textContent=t;}
+ind.classList.toggle("is-on",n>0);
+};
+window.addEventListener("scroll",check,{passive:true});
+window.addEventListener("resize",check);
 window.addEventListener("hashchange",function(){setTimeout(check,60)});
 setTimeout(check,500);
 setTimeout(check,1500);
