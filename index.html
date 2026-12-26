@@ -348,7 +348,7 @@ body.mrt-rating-active #mrt-a2hs{display:none!important;}
 @media print {
   body:has(.mrt-summary-report), body:has(.mrt-summary-report) .mrt-shell { background:#fff !important; max-width:none !important; min-height:0 !important; }
   body:has(.mrt-summary-report) .mrt-topnav, body:has(.mrt-summary-report) .mrt-tabbar,
-  body:has(.mrt-summary-report) .mrt-syncpill, body:has(.mrt-summary-report) #scroll-ind,
+  body:has(.mrt-summary-report) .mrt-syncpill,
   .mrt-summary-report button { display:none !important; }
   .mrt-summary-report { min-height:0 !important; padding-bottom:0 !important; }
   .mrt-summary-report .mrt-appbar { position:static !important; background:#fff !important; box-shadow:none !important; }
@@ -459,12 +459,6 @@ body.mrt-rating-active #mrt-a2hs{display:none!important;}
 }
 @media (max-width:359px){.mrt-photo-thumb{display:none;}}
 .mrt-tourcard-open{min-height:44px;}
-.mrt-more-pill{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));z-index:199;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 18px;border:1px solid var(--mrt-hair);border-radius:var(--mrt-radius-pill);background:#fff;color:var(--mrt-navy);font:600 14px/1 var(--mrt-font-body);white-space:nowrap;cursor:pointer;box-shadow:0 1px 2px rgba(16,26,54,.06),0 8px 24px rgba(16,26,54,.14);opacity:0;visibility:hidden;transform:translate(-50%,8px);transition:opacity .22s ease,transform .22s ease,visibility 0s linear .22s,background .15s ease;}
-.mrt-more-pill.is-on{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .22s ease,transform .22s ease,visibility 0s,background .15s ease;}
-.mrt-more-pill:hover{background:var(--mrt-cream);}
-.mrt-more-pill:focus-visible{outline:2px solid var(--mrt-navy);outline-offset:3px;}
-@media (min-width:1024px){.mrt-more-pill{bottom:28px;}}
-@media (prefers-reduced-motion:reduce){.mrt-more-pill,.mrt-more-pill.is-on{transition:none;transform:translate(-50%,0);}}
 @media (max-width:1023px){.mrt-campaign-logo{display:none!important;}}
 /* Phones: the four organizer buttons keep their hint for screen readers and drop it on screen. */
 @media (max-width:600px){
@@ -16882,42 +16876,6 @@ ov.appendChild(box);
 document.body.appendChild(ov);
 ov.focus();
 };
-window._initScrollIndicator=function(){
-var ind=document.getElementById("scroll-ind");
-if(ind)ind.remove();
-ind=document.createElement("button");
-ind.type="button";
-ind.id="scroll-ind";
-ind.className="mrt-more-pill";
-ind.innerHTML='<span></span><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
-var label=ind.firstChild;
-/* Tours whose card starts below what is visible (the phone tab bar covers the last 76px). */
-var below=function(){
-var edge=window.innerHeight-(window.innerWidth<1024?76:0)-40;
-return Array.prototype.filter.call(document.querySelectorAll(".mrt-tourcard-head"),function(h){return h.getBoundingClientRect().top>edge;});
-};
-ind.onclick=function(){
-var next=below()[0];if(!next)return;
-var calm=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-window.scrollBy({top:next.getBoundingClientRect().top-88,behavior:calm?"auto":"smooth"});
-};
-document.body.appendChild(ind);
-/* A hint, not a fixture: shown at the top of the list, gone once the visitor scrolls. */
-var check=function(){
-var onDash=(location.hash===""||location.hash==="#/"||location.hash==="#");
-var n=onDash&&window.pageYOffset<60?below().length:0;
-if(n){var t=n+" more tour"+(n===1?"":"s");if(label.textContent!==t)label.textContent=t;}
-ind.classList.toggle("is-on",n>0);
-};
-window.addEventListener("scroll",check,{passive:true});
-window.addEventListener("resize",check);
-window.addEventListener("hashchange",function(){setTimeout(check,60)});
-setTimeout(check,500);
-setTimeout(check,1500);
-var obs=new MutationObserver(function(){setTimeout(check,200)});
-obs.observe(document.body,{childList:true,subtree:true});
-};
-setTimeout(window._initScrollIndicator,800);
 
 </script>
 </body>
