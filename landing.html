@@ -35,9 +35,11 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
   /* One screen = the viewport minus the sticky nav. svh keeps it stable on phones as toolbars move. */
   --nav:68px;
   --screen:calc(100vh - var(--nav));
-  --pad-y:clamp(20px,4.5vh,64px);
+  /* Space above and below every section. Two light sections meet at 120px on desktop, 72px on phones. */
+  --sec:36px;--sec-ink:56px;
 }
-@supports (height:100svh){:root{--screen:calc(100svh - var(--nav));--pad-y:clamp(20px,4.5svh,64px)}}
+@media (min-width:900px){:root{--sec:60px;--sec-ink:96px}}
+@supports (height:100svh){:root{--screen:calc(100svh - var(--nav))}}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -55,10 +57,14 @@ h3{font-size:20px;letter-spacing:-.015em;line-height:1.25}
 p{margin:0}
 .lede{font-size:clamp(17px,1.6vw,21px);color:var(--muted);max-width:34em;line-height:1.5}
 
-/* ── Sections: spacious layout with normal browser scrolling ── */
-.screen{min-height:var(--screen);display:flex;flex-direction:column;justify-content:center;padding-block:var(--pad-y)}
+/* ── Sections: height comes from the content, rhythm from one shared gap ── */
+.screen{padding-block:var(--sec)}
+/* Where the background changes colour, both sides get the larger gap. */
+.hero+.screen,.ink+.screen{padding-top:var(--sec-ink)}
+.how{padding-bottom:var(--sec-ink)}
+.screen.ink{padding-block:var(--sec-ink)}
 .part{min-width:0}
-.sec-head{max-width:760px;margin-bottom:clamp(20px,4.5vh,52px)}
+.sec-head{max-width:760px;margin-bottom:clamp(24px,3vw,40px)}
 .sec-head .lede{margin-top:clamp(8px,1.8vh,18px)}
 
 /* Buttons */
@@ -203,7 +209,7 @@ p{margin:0}
 .aud-card li{display:flex;gap:10px;font-size:16px}
 .aud-card li svg{width:18px;height:18px;color:var(--cobalt);flex:none;margin-top:4px}
 .aud-card .btn{margin-top:auto;align-self:flex-start}
-.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:8px;margin:18px 0 26px}
+.tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0 26px}
 .tier{border:1px solid var(--hair-card);border-radius:12px;padding:12px 8px;text-align:center}
 .tier b{display:block;font-size:22px;letter-spacing:-.02em}
 .tier span{font-size:13px;color:var(--muted)}
@@ -235,13 +241,12 @@ p{margin:0}
 .faq details p{color:var(--muted);padding:0 0 18px;max-width:40em}
 
 /* Final screen carries the footer at its foot */
-.final{padding-bottom:0}
-.final-main{flex:1;display:flex;align-items:center}
+.screen.final{padding-bottom:0}
 .final-box{background:var(--ink);color:#fff;border-radius:28px;padding:clamp(32px,6vw,72px);display:grid;gap:28px}
 @media (min-width:900px){.final-box{grid-template-columns:1.3fr auto;align-items:end}}
 .final-box h2{color:#fff;max-width:14em}
 .final-box p{color:var(--steel-soft);margin-top:14px;max-width:32em}
-footer{border-top:1px solid var(--hair);margin-top:var(--pad-y);padding:24px 0 calc(24px + env(safe-area-inset-bottom));color:var(--muted);font-size:14px}
+footer{border-top:1px solid var(--hair);margin-top:var(--sec);padding:24px 0 calc(24px + env(safe-area-inset-bottom));color:var(--muted);font-size:14px}
 footer .well{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;align-items:center}
 footer a{color:var(--muted)}
 footer span a{display:inline-block;padding:12px 2px;margin:-12px 0}
@@ -250,71 +255,33 @@ footer img{height:28px;width:auto}
 .credit a{color:var(--text);text-decoration:none;font-weight:600;display:inline-block;padding:12px 0;margin:-12px 0}
 .credit a:hover{color:var(--text);text-decoration:underline}
 
-/* ── Phones and small tablets: sections split into readable blocks ── */
+/* ── Phones and small tablets: one column, same rhythm ── */
 @media (max-width:899px){
-  .screen.split{min-height:0;padding-block:0;display:block;}
-  .split .part{min-height:var(--screen);display:flex;flex-direction:column;justify-content:center;padding-block:var(--pad-y)}
-  .hero-grid,.show-grid,.aud,.how-grid{gap:0}
+  .hero-grid,.show-grid,.how-grid{gap:32px}
   .hero-actions .btn{flex:1 1 auto}
   .quote+.quote{display:none}
+  /* The sample report keeps its strongest and weakest areas; the full list is in the rating card above. */
+  .bars .bar:nth-child(3),.bars .bar:nth-child(4),.bars .bar:nth-child(5),.bars .bar:nth-child(7){display:none}
+  .gets li:first-child span{display:none}
+  .gets li:first-child{align-items:center}.gets li:first-child svg{margin-top:0}
+  .tier{padding:12px 4px}
 }
-@media (max-width:999px) and (min-width:900px){
-  /* Two-column hero only kicks in at 1000px; between 900–999 the hero still splits */
-  .hero.split{min-height:0;padding-block:0;display:block;}
-  .hero .part{min-height:var(--screen);display:flex;flex-direction:column;justify-content:center;padding-block:var(--pad-y)}
-  .show-grid.well{gap:24px}
-}
+/* Hero: fills the first screen on desktop, natural height on phones */
+.screen.hero{padding-block:40px var(--sec-ink)}
+@media (min-width:1000px){.screen.hero{min-height:var(--screen);display:flex;flex-direction:column;justify-content:center;padding-block:48px}}
 @media (min-width:900px){.aud .part{display:contents}}
 
-/* Short screens: tighten type and rhythm so each screen still fits */
-@media (max-height:760px){
-  body{font-size:16px}
-  .lede{font-size:16px}
-  .star{padding:3px 3px}.star svg{width:20px;height:20px}
-  .sheet-head{padding-bottom:8px}.sheet-meta{display:none}
+/* Short laptop screens: tighten the hero so it still fits above the fold */
+@media (min-width:1000px) and (max-height:760px){
+  .screen.hero{padding-block:24px}
+  .sheet-meta{display:none}.sheet-head{padding-bottom:8px}
+  .star{padding:3px}.star svg{width:20px;height:20px}
   .report-score{font-size:32px}
-  .gets span{font-size:15px}
-  .step p{font-size:15px}
-  .bar{font-size:13px}
-  .price b{font-size:19px}
-  .aud-card ul{gap:6px;margin:12px 0 18px}.tiers{margin:12px 0 18px}
 }
 @media (max-width:899px){
   .step .when{display:none}
   .step{padding:16px}
   .bars{gap:6px}
-}
-@media (max-width:899px) and (max-height:760px) and (orientation:portrait){
-  .lb-foot{display:none}
-  .bars .bar:nth-child(5),.bars .bar:nth-child(7){display:none}
-}
-@media (max-width:899px) and (max-height:620px) and (orientation:portrait){
-  .place{grid-template-columns:88px 1fr}.place-body{padding:10px 12px}.place-score{font-size:24px}
-  .lb .sec-head .lede{display:none}
-  .how .step{padding:12px 14px!important}.how .step p{font-size:14px!important}.how .step h3{font-size:18px}
-  .lb h2{font-size:26px}
-}
-@media (max-width:899px) and (max-height:620px) and (orientation:portrait){
-  :root{--pad-y:12px}
-  footer{padding:12px 0 calc(12px + env(safe-area-inset-bottom))}
-  .proof{display:none}
-  .star{padding:2px}.star svg{width:18px;height:18px}
-  .sheet-foot{padding:12px 22px}
-  .silence .msg:nth-child(2){display:none}
-  .rcard .quote,.sample-note{display:none}
-  .price{margin-bottom:0}
-  .hero .lede{font-size:15.5px}
-}
-@media (max-width:899px) and (max-height:600px) and (orientation:portrait){
-  .how .step p{display:none}
-}
-@media (min-width:1000px) and (max-height:700px){
-  .quote+.quote{display:none}
-}
-@media (max-width:899px) and (max-height:700px) and (orientation:portrait){
-  .how .sec-head .lede,.aud .sec-head .lede{display:none}
-  .gets span{display:none}
-  .problem-grid .lede+.lede{display:none}
 }
 
 /* ── Hero on ink, over a slow wall of homes from past tours ── */
@@ -337,7 +304,7 @@ footer img{height:28px;width:auto}
 .hero .next:hover{border-color:var(--steel)}
 .hero .next svg{color:var(--steel)}
 .hero .sheet{box-shadow:0 40px 80px -30px rgba(0,0,0,.55)}
-.wall-caption{position:absolute;right:var(--gutter);bottom:14px;font-size:12px;color:rgba(215,224,238,.7);z-index:1}
+.wall-caption{position:absolute;right:var(--gutter);bottom:14px;font-size:13px;color:rgba(215,224,238,.7);z-index:1}
 @media (max-width:999px){.wall-caption{display:none}}
 
 /* ── Route map ── */
@@ -402,19 +369,8 @@ footer img{height:28px;width:auto}
 @media (pointer:coarse){
   .nav-cta .btn{min-height:48px}
   .stars{gap:0}
-  .star{padding:10px 7px}
+  .star{padding:7px}
 }
-@media (pointer:coarse) and (max-height:760px){.star{padding:5px 6px}}
-@media (pointer:coarse) and (max-height:620px){.star{padding:3px 5px}}
-
-/* ── Phones in landscape: too short for one-screen sections, so scroll normally ── */
-@media (max-height:500px) and (orientation:landscape){
-  .screen,.split .part,.screen.split{min-height:0;padding-block:44px}
-  .screen.split{padding-block:0}
-  .final{padding-bottom:0}
-  .how .step p{display:block!important}
-}
-
 /* ── Hover states for everything clickable (mouse only, so taps don't leave sticky hovers) ── */
 .nav-logo img,.faq summary,.faq summary svg,footer span a{transition:color .15s var(--ease),opacity .15s var(--ease)}
 .star{transition:color .12s var(--ease),transform .12s var(--ease)}
@@ -898,30 +854,16 @@ footer img{height:28px;width:auto}
   if (!reduce && "IntersectionObserver" in window) {
     var io = new IntersectionObserver(function(es){
       es.forEach(function(e){ if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-    }, {threshold: 0.45});
+    }, {threshold: 0.25});
     document.querySelectorAll(".screen, .part").forEach(function(n){ io.observe(n); });
   }
 
-  // FAQ: opening a question must not grow the section. Only one opens at a time
-  // (native name= grouping, with a fallback), and the list reserves room for the longest answer.
+  // FAQ: only one question opens at a time (native name= grouping, with a fallback).
   var faq = document.querySelector(".faq"), items = [].slice.call(faq.querySelectorAll("details"));
   faq.addEventListener("toggle", function(e){
     if (!e.target.open) return;
     items.forEach(function(d){ if (d !== e.target) d.open = false; });
   }, true);
-  function sizeFaq(){
-    var was = items.map(function(d){ return d.open; }), max = 0;
-    faq.style.height = "auto";
-    items.forEach(function(d, i){
-      items.forEach(function(x, j){ x.open = i === j; });
-      max = Math.max(max, faq.offsetHeight);
-    });
-    items.forEach(function(d, i){ d.open = was[i]; });
-    faq.style.height = max + "px";
-  }
-  sizeFaq();
-  var rt; addEventListener("resize", function(){ clearTimeout(rt); rt = setTimeout(sizeFaq, 150); });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(sizeFaq);
 })();
 </script>
 </body>

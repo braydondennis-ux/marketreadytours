@@ -264,11 +264,11 @@ body.mrt-rating-active .mrt-syncpill[data-idle="true"]{display:none!important}
   --mrt-shadow-gold:0 10px 30px -16px rgba(47,68,160,.34);
   --mrt-ease:cubic-bezier(.2,.7,.3,1);--mrt-ease-pop:cubic-bezier(.2,.8,.3,1.4);--mrt-dur-press:.14s;
 }
-.mrt-eyebrow{font:600 11px/1 var(--mrt-font-body);letter-spacing:.18em;text-transform:uppercase;color:var(--mrt-cobalt);}
+.mrt-eyebrow{font:600 12px/1.2 var(--mrt-font-body);letter-spacing:.14em;text-transform:uppercase;color:var(--mrt-cobalt);}
 /* Section header, straight off the brand board: muted letterspaced label + hairline
    running to the right edge. Use on <div class="mrt-section"><span>LABEL</span></div>. */
 .mrt-section{display:flex;align-items:center;gap:16px;margin:0 0 18px;}
-.mrt-section>span{font:500 11px/1 var(--mrt-font-body);letter-spacing:.22em;text-transform:uppercase;color:var(--mrt-muted-2);white-space:nowrap;}
+.mrt-section>span{font:500 12px/1 var(--mrt-font-body);letter-spacing:.22em;text-transform:uppercase;color:var(--mrt-muted-2);white-space:nowrap;}
 .mrt-section::after{content:"";flex:1;height:1px;background:var(--mrt-hair);}
 /* ACCENT ONCE: the single steel/cobalt dot. One per view — a dot, a number, a line. */
 .mrt-dot{width:5px;height:5px;border-radius:50%;background:var(--mrt-cobalt);display:inline-block;flex-shrink:0;}
@@ -292,7 +292,7 @@ body.mrt-rating-active .mrt-syncpill[data-idle="true"]{display:none!important}
 /* accent button — steel fill, ink label (13.4:1). Was the gold CTA. */
 .mrt-btn--gold{background:var(--mrt-gold);color:var(--mrt-ink-2);}
 .mrt-pill{display:inline-flex;align-items:center;gap:6px;font:600 12px/1 var(--mrt-font-body);padding:7px 10px;border-radius:var(--mrt-radius-pill);background:#fff;border:1px solid var(--mrt-hair);color:var(--mrt-ink);}
-.mrt-chip{display:inline-flex;align-items:center;gap:5px;font:600 11px/1 var(--mrt-font-body);color:var(--mrt-muted);padding:6px 9px;background:var(--mrt-cream);border:1px solid var(--mrt-hair);border-radius:var(--mrt-radius-chip);}
+.mrt-chip{display:inline-flex;align-items:center;gap:5px;font:600 12px/1 var(--mrt-font-body);color:var(--mrt-muted);padding:6px 9px;background:var(--mrt-cream);border:1px solid var(--mrt-hair);border-radius:var(--mrt-radius-chip);}
 .mrt-field{border:1px solid var(--mrt-hair-2);border-radius:var(--mrt-radius-field);padding:12px 14px;font:500 14px/1.2 var(--mrt-font-body);color:var(--mrt-ink);background:var(--mrt-paper);width:100%;}
 .mrt-field:focus{outline:none;border-color:var(--mrt-cobalt);box-shadow:0 0 0 3px rgba(47,68,160,.22);}
 /* Segmented control (Team/Requests admin toggles) */
@@ -300,9 +300,9 @@ body.mrt-rating-active .mrt-syncpill[data-idle="true"]{display:none!important}
 .mrt-seg--block{display:flex;width:100%;}
 .mrt-seg__btn{border:none;background:transparent;border-radius:999px;padding:9px 14px;font:700 12px/1 var(--mrt-font-body);color:var(--mrt-muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .16s ease,color .16s ease;flex:1;white-space:nowrap;}
 .mrt-seg__btn--active{background:var(--mrt-cobalt);color:#fff;box-shadow:0 2px 8px -2px rgba(16,26,54,.30);}
-.mrt-seg__count{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.28);color:#fff;}
+.mrt-seg__count{font-size:12px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.28);color:#fff;}
 .mrt-seg__btn:not(.mrt-seg__btn--active) .mrt-seg__count{background:#fff;color:var(--mrt-muted);}
-.mrt-seg--sm .mrt-seg__btn{padding:7px 10px;font-size:11px;}
+.mrt-seg--sm .mrt-seg__btn{padding:7px 10px;font-size:12px;}
 /* Summary screen: 10 category bars in two columns on wider viewports, one on mobile */
 .mrt-cat-grid{display:grid;grid-template-columns:1fr;gap:10px 24px;}
 @media(min-width:480px){.mrt-cat-grid{grid-template-columns:1fr 1fr;}}
@@ -324,8 +324,13 @@ body.mrt-rating-active .mrt-syncpill[data-idle="true"]{display:none!important}
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),textarea,select{font-size:16px!important;}
   .mrt-rating-actions{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;}
 }
+/* One line per category: 5 x 44px stars plus the longest label fit from 360px up. */
 @media (max-width:430px){
-  .mrt-rating-row{flex-direction:column;align-items:flex-start!important;gap:6px;}
+  .mrt-rating-card{padding:4px 14px!important;}
+  .mrt-rating-row [role="group"]{gap:0!important;margin-right:-8px;}
+}
+@media (max-width:359px){
+  .mrt-rating-row{flex-direction:column;align-items:flex-start!important;gap:0;}
   .mrt-rating-row [role="group"]{align-self:flex-end;}
 }
 .mrt-keyboard-dialog{top:var(--mrt-visual-top,0px)!important;bottom:auto!important;height:var(--mrt-visual-height,100dvh);overflow-y:auto;overscroll-behavior:contain;align-items:flex-start!important;}
@@ -382,7 +387,7 @@ body.mrt-rating-active #mrt-a2hs{display:none!important;}
 @media(max-width:600px){
  .mrt-tour-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
  .mrt-tour-actions>button{flex-direction:row!important;flex-wrap:wrap;gap:6px!important;padding:10px!important;min-height:48px}
- .mrt-tour-actions>button>span:last-child{flex-basis:100%;font-size:11px!important}
+ .mrt-tour-actions>button>span:last-child{flex-basis:100%;font-size:12px!important}
  .mrt-tour-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))}
  .mrt-tour-empty{padding:24px!important;gap:16px}
  .mrt-tour-empty-copy{min-width:0;flex-basis:100%}
@@ -408,6 +413,75 @@ body.mrt-rating-active #mrt-a2hs{display:none!important;}
  .mrt-sponsor-feature>div>div[style*="min-width"]{flex-basis:calc(100% - 100px)!important;overflow-wrap:anywhere}
  .mrt-sponsor-feature:not(.mrt-sponsor-feature-lead)>div>div[style*="min-width"]>div:first-child{font-size:20px!important;line-height:1.2}
  .mrt-sponsor-feature-lead{padding-top:38px!important}
+}
+
+/* ══ Formatting audit 2026-12: touch targets, readable sizes, calmer headers ══ */
+.mrt-tap,.mrt-back{min-width:44px;min-height:44px;display:inline-flex!important;align-items:center;justify-content:center;}
+.mrt-back{margin:0 0 0 -12px;padding:0;line-height:1;}
+.mrt-field{min-height:44px;}
+.mrt-seg__btn{min-height:40px;}
+.mrt-btn--sm{min-height:44px;}
+.mrt-inline-tap{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin:-14px 0;vertical-align:middle;}
+.mrt-stop-actions{display:flex;gap:8px;flex-shrink:0;}
+.mrt-stop-actions>button{width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;color:#101A36;}
+.mrt-stop-actions>.mrt-stop-remove{margin-left:16px;}
+@media (max-width:767px){
+  .mrt-stop-row{flex-wrap:wrap;}
+  .mrt-stop-info{flex-basis:calc(100% - 48px)!important;}
+  .mrt-stop-actions{flex-basis:100%;}
+  .mrt-stop-actions>.mrt-stop-remove{margin-left:auto;}
+}
+@media (max-width:1023px){
+  .mrt-seg__btn{min-height:44px;}
+  /* Home header: logo and Login, then one row of three equal buttons on the page's own edges. */
+  .mrt-dash-tagline-row,.mrt-dash-spacer{display:none!important;}
+  .mrt-dashboard-appbar{padding-left:14px!important;padding-right:14px!important;padding-bottom:12px!important;}
+  .mrt-dash-logorow .mrt-hdr-logo{height:56px!important;padding:6px 0!important;}
+  .mrt-dash-logorow .mrt-btn{margin-top:0!important;}
+  .mrt-dash-hdr-top{padding-bottom:12px!important;}
+  .mrt-dash-actionrow{display:grid!important;grid-template-columns:1fr 1.3fr .8fr;gap:8px;}
+  .mrt-dash-actionrow>button{margin:0!important;min-height:44px;justify-content:center;padding:0 8px!important;font-size:13px!important;border-radius:10px!important;}
+  /* Tour header: back arrow and name share a line so the first home shows sooner. */
+  .mrt-tour-header{padding-top:12px!important;padding-bottom:16px!important;}
+  .mrt-tour-heading-row{margin:0 0 12px;gap:4px;}
+  .mrt-tour-title{font-size:24px!important;}
+  .mrt-tour-backrow{height:44px;margin-bottom:-44px;}
+  .mrt-tour-heading-row>.mrt-tour-title{min-height:44px;padding-left:36px;}
+  .mrt-back{margin-right:-8px;}
+}
+@media (max-width:480px),(min-width:1024px){
+  .mrt-tourcard-head{flex-wrap:wrap;gap:12px;}
+  .mrt-tourcard-head>div:first-child{flex:1 1 100%;}
+  .mrt-tourcard-tools{margin-left:21px;}
+}
+@media (max-width:359px){.mrt-photo-thumb{display:none;}}
+.mrt-tourcard-open{min-height:44px;}
+@media (max-width:1023px){.mrt-campaign-logo{display:none!important;}}
+/* Phones: the four organizer buttons keep their hint for screen readers and drop it on screen. */
+@media (max-width:600px){
+  .mrt-tour-actions>button{flex-wrap:nowrap!important;min-height:44px!important;}
+  .mrt-tour-actions>button>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+}
+@media (max-width:359px){
+  .mrt-campaign-counts{grid-template-columns:1fr 1fr!important;}
+  .mrt-seg--block .mrt-seg__btn{padding:9px 6px;min-width:0;}
+  .mrt-seg--block .mrt-seg__btn svg{display:none;}
+}
+
+/* Sponsor card: identity and contact buttons side by side when they fit. */
+.mrt-sponsor-feature:not(.mrt-sponsor-feature-lead){display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:16px!important;}
+.mrt-sponsor-feature:not(.mrt-sponsor-feature-lead)>div:first-child{flex:1 1 200px;}
+.mrt-sponsor-feature:not(.mrt-sponsor-feature-lead)>div:last-child:has(a){margin-top:0!important;gap:8px!important;flex:0 1 auto;}
+.mrt-sponsor-feature a{padding:0 16px!important;font-size:14px!important;}
+@media (min-width:1024px){.mrt-sponsor-feature-lead>div:last-child:has(a)>a{flex:0 1 auto!important;}}
+@media (max-width:600px){
+  .mrt-tour-sponsors{padding-top:16px!important;padding-bottom:4px!important;}
+  .mrt-sponsor-feature:not(.mrt-sponsor-feature-lead){padding:12px 14px!important;}
+  .mrt-sponsor-feature:not(.mrt-sponsor-feature-lead)>div:first-child{flex-wrap:nowrap!important;gap:12px!important;}
+  .mrt-sponsor-feature:not(.mrt-sponsor-feature-lead)>div:first-child>div:first-child,
+  .mrt-sponsor-feature:not(.mrt-sponsor-feature-lead)>div:first-child>img{width:56px!important;height:56px!important;}
+  .mrt-sponsor-feature:not(.mrt-sponsor-feature-lead)>div:first-child>div[style*="min-width"]{flex-basis:0!important;}
+  .mrt-sponsor-feature:not(.mrt-sponsor-feature-lead)>div:first-child>div[style*="min-width"]>div:first-child{font-size:18px!important;}
 }
 </style>
 </head>
@@ -1289,7 +1363,7 @@ function Stars(_ref2) {
     fill: "#2F44A0",
     color: "#2F44A0"
   } : {
-    color: "var(--mrt-hair-2)"
+    color: "var(--mrt-muted-2)"
   })))));
 }
 /* ── GALLERY ── */
@@ -1332,7 +1406,7 @@ function Gallery(_ref3) {
       width: "100%",
       maxHeight: "62vh",
       objectFit: "cover",
-      borderRadius: 14,
+      borderRadius: 16,
       display: "block"
     }
   }), photos.length > 1 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
@@ -1380,7 +1454,7 @@ function Gallery(_ref3) {
       right: 14,
       background: "rgba(0,0,0,.75)",
       color: "#fff",
-      borderRadius: 6,
+      borderRadius: 8,
       padding: "3px 10px",
       fontSize: 12
     }
@@ -1401,7 +1475,7 @@ function Gallery(_ref3) {
       width: 60,
       height: 44,
       objectFit: "cover",
-      borderRadius: 6,
+      borderRadius: 8,
       cursor: "pointer",
       border: i === cur ? "3px solid ".concat(B.gold) : "3px solid transparent"
     }
@@ -1483,7 +1557,7 @@ function QRModal(_ref4) {
       fontSize: 13,
       marginBottom: 20
     }
-  }, tour.date, " \xB7 ", tour.time), /*#__PURE__*/React.createElement("div", {
+  }, (tour.date ? new Date(tour.date + "T12:00:00").toLocaleDateString("en-US", {month: "short", day: "numeric"}) : ""), " \xB7 ", tour.time), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       justifyContent: "center",
@@ -1783,10 +1857,11 @@ function LoginPage(_ref5) {
       border: "none",
       color: "var(--mrt-muted)",
       cursor: "pointer",
-      fontSize: 13,
+      fontSize: 14,
       fontWeight: 600,
       textAlign: "center",
-      padding: "2px 0"
+      minHeight: 44,
+      padding: 0
     }
   }, "Back to Sign In"))));
   return /*#__PURE__*/React.createElement("div", {
@@ -1900,15 +1975,16 @@ function LoginPage(_ref5) {
   }), /*#__PURE__*/React.createElement("button", {
     onClick: () => setShowPass(s => !s),
     "aria-label": showPass ? "Hide password" : "Show password",
+    className: "mrt-tap",
     style: {
       position: "absolute",
-      right: 12,
+      right: 0,
       top: "50%",
       transform: "translateY(-50%)",
       background: "none",
       border: "none",
       cursor: "pointer",
-      display: "flex",
+      padding: 0,
       color: "var(--mrt-muted)"
     }
   }, showPass ? LI("EyeOff", 17) : LI("Eye", 17)))), error && /*#__PURE__*/React.createElement("div", {
@@ -1938,10 +2014,11 @@ function LoginPage(_ref5) {
       border: "none",
       color: "var(--mrt-gold-deep)",
       cursor: "pointer",
-      fontSize: 13,
+      fontSize: 14,
       fontWeight: 600,
       textAlign: "center",
-      padding: "2px 0"
+      minHeight: 44,
+      padding: 0
     }
   }, "Forgot password?"), onClose && /*#__PURE__*/React.createElement("button", {
     onClick: onClose,
@@ -1950,9 +2027,10 @@ function LoginPage(_ref5) {
       border: "none",
       color: "var(--mrt-muted)",
       cursor: "pointer",
-      fontSize: 13,
+      fontSize: 14,
       textAlign: "center",
-      padding: "2px 0"
+      minHeight: 44,
+      padding: 0
     }
   }, "Cancel"))));
 }
@@ -2068,7 +2146,7 @@ function NeighborhoodPanel(_ref6) {
     }
   }, item.label), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: B.gray
     }
   }, item.desc)), /*#__PURE__*/React.createElement("span", {
@@ -2289,6 +2367,7 @@ function RatingPage(_ref7) {
     }
   }, LI("ShieldCheck", 13, {color:"var(--mrt-muted)"}), "Your ratings stay anonymous to other attendees"), /*#__PURE__*/React.createElement("button", {
     onClick: onBack,
+    className: "mrt-tap",
     style: {
       background: "none",
       border: "none",
@@ -2523,7 +2602,7 @@ function RatingPage(_ref7) {
     style: {
       background: "var(--mrt-paper)",
       borderBottom: "1px solid var(--mrt-hair)",
-      padding: "14px 16px",
+      padding: "6px 16px",
       display: "flex",
       alignItems: "center",
       justifyContent: "space-between",
@@ -2535,15 +2614,14 @@ function RatingPage(_ref7) {
   }, /*#__PURE__*/React.createElement("button", {
     onClick: onBack,
     "aria-label": "Back",
-    className: "mrt-press",
+    className: "mrt-press mrt-tap",
     style: {
       background: "none",
       border: "none",
       color: B.ink,
       cursor: "pointer",
-      display: "flex",
-      alignItems: "center",
-      padding: 4
+      padding: 0,
+      marginLeft: -12
     }
   }, LI("ArrowLeft", 20, {color:B.ink})), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -2558,7 +2636,7 @@ function RatingPage(_ref7) {
     }
   }, React.createElement(TourDot, { tour: tour, size: 7 }), "Stop ", stopNumber, " of ", totalStops), /*#__PURE__*/React.createElement("button", {
     onClick: onBack,
-    className: "mrt-press",
+    className: "mrt-press mrt-tap",
     style: {
       background: "none",
       border: "none",
@@ -2566,7 +2644,8 @@ function RatingPage(_ref7) {
       cursor: "pointer",
       fontSize: 14,
       fontWeight: 600,
-      padding: 4
+      padding: 0,
+      marginRight: -8
     }
   }, "Skip")), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -2668,7 +2747,7 @@ function RatingPage(_ref7) {
       gap: 14
     }
   }, /*#__PURE__*/React.createElement("div", {
-    className: "mrt-card mrt-card--soft",
+    className: "mrt-card mrt-card--soft mrt-rating-card",
     style: {
       padding: "4px 18px"
     }
@@ -2681,16 +2760,15 @@ function RatingPage(_ref7) {
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
-        padding: "14px 0",
+        padding: "8px 0",
         borderBottom: i < RATING_CATS.length - 1 ? "1px solid var(--mrt-hair)" : "none"
       }
     }, /*#__PURE__*/React.createElement("span", {
       style: {
         fontFamily: "var(--mrt-font-body)",
         fontSize: 15,
-        color: rated ? B.ink : "var(--mrt-muted-2)",
+        color: rated ? B.ink : "var(--mrt-muted)",
         fontWeight: 500,
-        minWidth: 110,
         transition: "color .2s var(--mrt-ease)"
       }
     }, cat.label), /*#__PURE__*/React.createElement(Stars, {
@@ -2917,7 +2995,7 @@ function RatingPage(_ref7) {
       justifyContent: "center",
       borderRadius: 8,
       background: "rgba(0,0,0,.3)",
-      fontSize: 11,
+      fontSize: 12,
       color: "#fff",
       fontWeight: 700
     }
@@ -3006,7 +3084,7 @@ function RatingPage(_ref7) {
   }), "Sending to ", listing.agent, "...") : /*#__PURE__*/React.createElement(React.Fragment, null, "Submit rating ", LI("ArrowRight", 16))), /*#__PURE__*/React.createElement("p", {
     style: {
       textAlign: "center",
-      fontSize: 11,
+      fontSize: 12,
       color: "var(--mrt-muted)",
       margin: 0
     }
@@ -3047,6 +3125,7 @@ function RankingPage(_ref8) {
   }, /*#__PURE__*/React.createElement("button", {
     onClick: onBack,
     "aria-label": "Back to tours",
+    className: "mrt-back",
     style: {
       background: "none",
       border: "none",
@@ -3060,7 +3139,7 @@ function RankingPage(_ref8) {
       alignItems: "center",
       gap: 6,
       color: "rgba(255,255,255,.7)",
-      fontSize: 11,
+      fontSize: 12,
       textTransform: "uppercase",
       letterSpacing: 1
     }
@@ -3078,7 +3157,7 @@ function RankingPage(_ref8) {
     style: {
       height: 40,
       objectFit: "contain",
-      borderRadius: 6,
+      borderRadius: 8,
       marginLeft: "auto",
       background: "#fff",
       padding: 3
@@ -3122,6 +3201,7 @@ function RankingPage(_ref8) {
     }, /*#__PURE__*/React.createElement("div", {
       style: {
         width: 90,
+        minHeight: 96,
         flexShrink: 0,
         position: "relative"
       }
@@ -3129,9 +3209,10 @@ function RankingPage(_ref8) {
       src: (listing.photos || [])[0],
       alt: "",
       style: {
+        position: "absolute",
+        inset: 0,
         width: "100%",
         height: "100%",
-        minHeight: 90,
         objectFit: "cover",
         display: "block",
         opacity: hasRatings ? 1 : .7
@@ -3183,7 +3264,7 @@ function RankingPage(_ref8) {
       }
     }, listing.address), /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 11,
+        fontSize: 12,
         color: "var(--mrt-muted)",
         marginBottom: 8
       }
@@ -3212,7 +3293,7 @@ function RankingPage(_ref8) {
           display: "inline-flex",
           alignItems: "center",
           gap: 3,
-          fontSize: 10,
+          fontSize: 12,
           background: "var(--mrt-neutral-chip-bg)",
           borderRadius: 4,
           padding: "2px 7px",
@@ -3275,6 +3356,8 @@ function SummaryDashboard(_ref9) {
     }
   }, /*#__PURE__*/React.createElement("button", {
     onClick: onBack,
+    className: "mrt-back",
+    "aria-label": "Back",
     style: {
       background: "none",
       border: "none",
@@ -3285,7 +3368,7 @@ function SummaryDashboard(_ref9) {
   }, "←"), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     style: {
       color: "rgba(255,255,255,.7)",
-      fontSize: 11,
+      fontSize: 12,
       textTransform: "uppercase",
       letterSpacing: 1,
       display: "flex",
@@ -3306,7 +3389,7 @@ function SummaryDashboard(_ref9) {
     style: {
       height: 40,
       objectFit: "contain",
-      borderRadius: 6,
+      borderRadius: 8,
       marginLeft: "auto",
       background: "#fff",
       padding: 3
@@ -3410,7 +3493,7 @@ function SummaryDashboard(_ref9) {
         }
       }, listing.address), /*#__PURE__*/React.createElement("div", {
         style: {
-          fontSize: 11,
+          fontSize: 12,
           color: "var(--mrt-muted)"
         }
       }, _rCount, " agent", _rCount !== 1 ? "s" : "", " rated")), /*#__PURE__*/React.createElement("div", {
@@ -3760,7 +3843,7 @@ function AgentBrandingModal(_ref0) {
   }, "\uD83D\uDC64")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
     style: {
       display: "block",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       textTransform: "uppercase",
       letterSpacing: .5,
@@ -3792,7 +3875,7 @@ function AgentBrandingModal(_ref0) {
     }, /*#__PURE__*/React.createElement("label", {
       style: {
         display: "block",
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: 700,
         textTransform: "uppercase",
         letterSpacing: .5,
@@ -3819,7 +3902,7 @@ function AgentBrandingModal(_ref0) {
   }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
     style: {
       display: "block",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       textTransform: "uppercase",
       letterSpacing: .5,
@@ -4446,12 +4529,12 @@ function TourSponsorsModal(_ref10) {
     }
   }, "$199"), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: 600
     }
   }, "Full Sponsor"), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       opacity: .7
     }
   }, "Exclusive")), /*#__PURE__*/React.createElement("button", {
@@ -4480,12 +4563,12 @@ function TourSponsorsModal(_ref10) {
     }
   }, "$99.50"), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: 600
     }
   }, "Half (1/2)"), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       opacity: .7
     }
   }, "Shared w/ 1")), /*#__PURE__*/React.createElement("button", {
@@ -4514,12 +4597,12 @@ function TourSponsorsModal(_ref10) {
     }
   }, "$49.75"), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: 600
     }
   }, "Quarter (1/4)"), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       opacity: .7
     }
   }, "Shared w/ 3")))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
@@ -4566,7 +4649,7 @@ function TourSponsorsModal(_ref10) {
     }
   }, draft.tourLead && LI("Check", 14, { color: "var(--mrt-gold)" }), draft.tourLead ? "Designated as Tour Lead" : "Set as Tour Lead"), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       opacity: .75,
       marginTop: 2
     }
@@ -4660,7 +4743,7 @@ function TourSponsorsModal(_ref10) {
     },
       /*#__PURE__*/React.createElement("div", null,
         /*#__PURE__*/React.createElement("div", { style: { fontWeight: 700, fontSize: 13, color: "var(--mrt-ink)" } }, su.name),
-        /*#__PURE__*/React.createElement("div", { style: { fontSize: 11, color: "var(--mrt-muted)" } }, su.email + " · " + (su.paymentPlan || "—"))),
+        /*#__PURE__*/React.createElement("div", { style: { fontSize: 12, color: "var(--mrt-muted)" } }, su.email + " · " + (su.paymentPlan || "—"))),
       /*#__PURE__*/React.createElement("button", {
         onClick: () => approveSignup(su),
         className: "mrt-btn mrt-btn--navy mrt-btn--sm"
@@ -4689,7 +4772,7 @@ function TourSponsorsModal(_ref10) {
         width: 40,
         height: 40,
         objectFit: "contain",
-        borderRadius: 6,
+        borderRadius: 8,
         background: "#fff",
         padding: 2
       }
@@ -4697,7 +4780,7 @@ function TourSponsorsModal(_ref10) {
       style: {
         width: 40,
         height: 40,
-        borderRadius: 6,
+        borderRadius: 8,
         background: "#fff",
         display: "flex",
         alignItems: "center",
@@ -4721,17 +4804,17 @@ function TourSponsorsModal(_ref10) {
         gap: 4,
         background: "linear-gradient(135deg, var(--mrt-navy-2) 0%, var(--mrt-navy) 100%)",
         color: "#fff",
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: 800,
         padding: "2px 8px",
-        borderRadius: 6,
+        borderRadius: 8,
         marginTop: 2,
         letterSpacing: .5,
         textTransform: "uppercase"
       }
     }, LI("Award", 11, { color: "var(--mrt-gold)" }), "Tour Lead"), sp.contactName && /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 11,
+        fontSize: 12,
         color: "var(--mrt-navy)",
         fontWeight: 600
       }
@@ -4739,37 +4822,38 @@ function TourSponsorsModal(_ref10) {
       style: {
         display: "flex",
         alignItems: "center",
+        flexWrap: "wrap",
         gap: 6,
         marginTop: 3
       }
     }, sponsorPaid ? /*#__PURE__*/React.createElement("span", {
       className: "mrt-pill",
-      style: { padding: "3px 8px", fontSize: 11, color: "var(--mrt-success)", borderColor: "var(--mrt-success-border)", background: "#fff" }
+      style: { padding: "3px 8px", fontSize: 12, color: "var(--mrt-success)", borderColor: "var(--mrt-success-border)", background: "#fff" }
     }, LI("Check", 12, { color: "var(--mrt-success)" }), "Paid") : sp.paymentStatus === "invoiced" ? /*#__PURE__*/React.createElement("span", {
       className: "mrt-pill",
-      style: { padding: "3px 8px", fontSize: 11, color: "var(--mrt-navy)", borderColor: "var(--mrt-hair)", background: "var(--mrt-chip-navy-bg)" }
+      style: { padding: "3px 8px", fontSize: 12, color: "var(--mrt-navy)", borderColor: "var(--mrt-hair)", background: "var(--mrt-chip-navy-bg)" }
     }, LI("CreditCard", 12, { color: "var(--mrt-navy)" }), "Invoice Ready") : /*#__PURE__*/React.createElement("span", {
       className: "mrt-pill",
-      style: { padding: "3px 8px", fontSize: 11, color: "var(--mrt-gold-deep)", borderColor: "var(--mrt-hair)", background: "var(--mrt-gold-chip-bg)" }
+      style: { padding: "3px 8px", fontSize: 12, color: "var(--mrt-gold-deep)", borderColor: "var(--mrt-hair)", background: "var(--mrt-gold-chip-bg)" }
     }, LI("Clock", 12, { color: "var(--mrt-gold-deep)" }), "Pending"), /*#__PURE__*/React.createElement("span", {
       style: {
-        fontSize: 10,
+        fontSize: 12,
         color: "var(--mrt-muted)"
       }
     }, "\xB7"), /*#__PURE__*/React.createElement("span", {
       style: {
-        fontSize: 11,
+        fontSize: 12,
         color: "var(--mrt-muted)",
         fontWeight: 600
       }
     }, amount), /*#__PURE__*/React.createElement("span", {
       style: {
-        fontSize: 10,
+        fontSize: 12,
         color: "var(--mrt-muted)"
       }
     }, "\xB7"), /*#__PURE__*/React.createElement("span", {
       style: {
-        fontSize: 10,
+        fontSize: 12,
         color: "var(--mrt-muted)"
       }
     }, sp.paymentPlan === "split" ? "Quarter" : sp.paymentPlan === "half" ? "Half" : "Full"))), /*#__PURE__*/React.createElement("div", {
@@ -4782,12 +4866,12 @@ function TourSponsorsModal(_ref10) {
       onClick: () => startEdit(sp),
       "aria-label": "Edit sponsor ".concat(sp.name),
       className: "mrt-btn mrt-btn--ghost mrt-btn--sm",
-      style: { padding: 8 }
+      style: { padding: 8, minWidth: 44 }
     }, LI("Pencil", 15, { color: "var(--mrt-muted)" })), /*#__PURE__*/React.createElement("button", {
       onClick: () => setConfirmRemoveSponsor(sp),
       "aria-label": "Remove sponsor ".concat(sp.name),
       className: "mrt-btn mrt-btn--ghost mrt-btn--sm",
-      style: { padding: 8 }
+      style: { padding: 8, minWidth: 44 }
     }, LI("Trash2", 15, { color: "var(--mrt-red)" })))), /*#__PURE__*/React.createElement("div", {
       style: {
         display: "flex",
@@ -5608,7 +5692,7 @@ function AddListingForm(_ref12) {
       }
     }, (_s$structured_formatt = s.structured_formatting) === null || _s$structured_formatt === void 0 ? void 0 : _s$structured_formatt.main_text), /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 11,
+        fontSize: 12,
         color: "var(--mrt-muted)"
       }
     }, (_s$structured_formatt2 = s.structured_formatting) === null || _s$structured_formatt2 === void 0 ? void 0 : _s$structured_formatt2.secondary_text)));
@@ -5750,7 +5834,7 @@ function AddListingForm(_ref12) {
     }
   }, "Click to upload a photo"), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: "var(--mrt-muted)"
     }
   }, "JPG, PNG, HEIC \u2014 1 photo max")), /*#__PURE__*/React.createElement("input", {
@@ -5819,7 +5903,7 @@ function AddListingForm(_ref12) {
       width: 20,
       height: 20,
       cursor: "pointer",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       display: "flex",
       alignItems: "center",
@@ -5833,7 +5917,7 @@ function AddListingForm(_ref12) {
       left: 4,
       background: "var(--mrt-navy)",
       color: "#fff",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       borderRadius: 4,
       padding: "2px 5px"
@@ -6351,14 +6435,16 @@ function InviteCampaignTab(_ref15) {
       background: "none",
       border: "none",
       color: "#2D5A40",
-      fontSize: 11,
+      fontSize: 13,
+      minHeight: 44,
       cursor: "pointer",
       textDecoration: "underline"
     }
   }, "Change Key")), /*#__PURE__*/React.createElement("div", {
+    className: "mrt-campaign-counts",
     style: {
       display: "grid",
-      gridTemplateColumns: "repeat(4,1fr)",
+      gridTemplateColumns: "repeat(4,minmax(0,1fr))",
       gap: 6,
       marginBottom: 16
     }
@@ -6381,7 +6467,7 @@ function InviteCampaignTab(_ref15) {
       }
     }, val), /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 11,
+        fontSize: 12,
         color: B.gray,
         fontWeight: 600,
         textTransform: "uppercase",
@@ -6401,6 +6487,7 @@ function InviteCampaignTab(_ref15) {
       return (_fileRef$current = fileRef.current) === null || _fileRef$current === void 0 ? void 0 : _fileRef$current.click();
     },
     style: {
+      minHeight: 44,
       flex: 1,
       background: B.surface,
       color: "#fff",
@@ -6414,6 +6501,7 @@ function InviteCampaignTab(_ref15) {
   }, "\uD83D\uDCCB Upload CSV"), /*#__PURE__*/React.createElement("button", {
     onClick: () => setShowTemplates(true),
     style: {
+      minHeight: 44,
       flex: 1,
       background: "#8A8D97",
       color: "#fff",
@@ -6438,7 +6526,7 @@ function InviteCampaignTab(_ref15) {
       borderRadius: 8,
       padding: "8px 12px",
       marginBottom: 12,
-      fontSize: 11,
+      fontSize: 12,
       color: B.gray
     }
   }, "CSV columns: ", /*#__PURE__*/React.createElement("strong", null, "First Name, Last Name, Email, Phone, Property Address")), csvStatus && /*#__PURE__*/React.createElement("div", {
@@ -6587,7 +6675,7 @@ function InviteCampaignTab(_ref15) {
     }
   }, "Upload a CSV to get started")) : /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       color: B.gray,
       textTransform: "uppercase",
@@ -6619,13 +6707,13 @@ function InviteCampaignTab(_ref15) {
     }
   }, c.firstName, " ", c.lastName), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: B.gray,
       marginTop: 1
     }
   }, c.email), c.address && /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: B.gray
     }
   }, "\uD83C\uDFE0 ", c.address)), /*#__PURE__*/React.createElement("div", {
@@ -6640,23 +6728,23 @@ function InviteCampaignTab(_ref15) {
     style: {
       background: statusColors[c.status] || "#E4E2DB",
       color: B.dark,
-      borderRadius: 6,
+      borderRadius: 8,
       padding: "2px 8px",
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: 700,
       whiteSpace: "nowrap"
     }
   }, statusLabels[c.status] || c.status), c.opened ? /*#__PURE__*/React.createElement("span", {
-    style: {background: "#D1FAE5", color: "#065F46", borderRadius: 6, padding: "2px 8px", fontSize: 10, fontWeight: 700, whiteSpace: "nowrap"}
+    style: {background: "#D1FAE5", color: "#065F46", borderRadius: 8, padding: "2px 8px", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap"}
   }, "\uD83D\uDC41 Opened") : c.emailsSent && Object.keys(c.emailsSent).length > 0 ? /*#__PURE__*/React.createElement("span", {
-    style: {background: "#FEF3C7", color: "#92400E", borderRadius: 6, padding: "2px 8px", fontSize: 10, fontWeight: 700, whiteSpace: "nowrap"}
+    style: {background: "#FEF3C7", color: "#92400E", borderRadius: 8, padding: "2px 8px", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap"}
   }, "\uD83D\uDCEC Not Opened") : null, /*#__PURE__*/React.createElement("button", {
     onClick: () => removeContact(c.id),
     style: {
       background: "none",
       border: "none",
       color: "#9B1C1C",
-      fontSize: 10,
+      fontSize: 12,
       cursor: "pointer",
       padding: 0
     }
@@ -6812,7 +6900,7 @@ function InviteCampaignTab(_ref15) {
       }
     }, /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 11,
+        fontSize: 12,
         color: B.gray,
         fontWeight: 700,
         textTransform: "uppercase",
@@ -6831,9 +6919,9 @@ function InviteCampaignTab(_ref15) {
         background: B.surface,
         color: "#fff",
         border: "none",
-        borderRadius: 6,
+        borderRadius: 8,
         padding: "5px 12px",
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: 700,
         cursor: "pointer",
         flexShrink: 0,
@@ -7265,7 +7353,7 @@ function RouteMapView(_ref18) {
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       textTransform: "uppercase",
       letterSpacing: .5,
@@ -7295,7 +7383,7 @@ function RouteMapView(_ref18) {
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 800,
       flexShrink: 0
     }
@@ -7315,12 +7403,12 @@ function RouteMapView(_ref18) {
     }
   }, l.address), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: B.gray
     }
   }, l.city)), i < sorted.length - 1 && /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 10,
+      fontSize: 12,
       color: B.gold
     }
   }, "\u2193"))))), /*#__PURE__*/React.createElement("div", {
@@ -8033,6 +8121,8 @@ function TourDetailPage(_ref19) {
     }
   }, /*#__PURE__*/React.createElement("button", {
     onClick: () => setSubpage("list"),
+    className: "mrt-back",
+    "aria-label": "Back",
     style: {
       background: "none",
       border: "none",
@@ -8050,7 +8140,7 @@ function TourDetailPage(_ref19) {
       alignItems: "center",
       gap: 6,
       color: "rgba(255,255,255,.7)",
-      fontSize: 11,
+      fontSize: 12,
       textTransform: "uppercase",
       letterSpacing: 1
     }
@@ -8071,7 +8161,7 @@ function TourDetailPage(_ref19) {
     style: {
       height: 40,
       objectFit: "contain",
-      borderRadius: 6,
+      borderRadius: 8,
       background: "#fff",
       padding: 3
     }
@@ -8114,6 +8204,8 @@ function TourDetailPage(_ref19) {
     }
   }, /*#__PURE__*/React.createElement("button", {
     onClick: () => setSubpage("list"),
+    className: "mrt-back",
+    "aria-label": "Back",
     style: {
       background: "none",
       border: "none",
@@ -8131,7 +8223,7 @@ function TourDetailPage(_ref19) {
       alignItems: "center",
       gap: 6,
       color: "rgba(255,255,255,.7)",
-      fontSize: 11,
+      fontSize: 12,
       textTransform: "uppercase",
       letterSpacing: 1
     }
@@ -8146,12 +8238,13 @@ function TourDetailPage(_ref19) {
       gap: 6
     }
   }, LI("Megaphone", 15), "Invite Campaign")), /*#__PURE__*/React.createElement("img", {
+    className: "mrt-hdr-logo mrt-campaign-logo",
     src: window.MRT_LOGO_DATA,
     alt: "MRT",
     style: {
       height: 40,
       objectFit: "contain",
-      borderRadius: 6,
+      borderRadius: 8,
       background: "#fff",
       padding: 3
     }
@@ -8204,7 +8297,7 @@ function TourDetailPage(_ref19) {
     "aria-label": "Invite listing agent",
     style: {
       background: "#fff",
-      borderRadius: 18,
+      borderRadius: 16,
       padding: 28,
       width: "100%",
       maxWidth: 440,
@@ -8313,7 +8406,7 @@ function TourDetailPage(_ref19) {
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
     style: {
       display: "block",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       textTransform: "uppercase",
       letterSpacing: .5,
@@ -8343,7 +8436,7 @@ function TourDetailPage(_ref19) {
   })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
     style: {
       display: "block",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       textTransform: "uppercase",
       letterSpacing: .5,
@@ -8373,7 +8466,7 @@ function TourDetailPage(_ref19) {
   })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
     style: {
       display: "block",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       textTransform: "uppercase",
       letterSpacing: .5,
@@ -8501,12 +8594,12 @@ function TourDetailPage(_ref19) {
       }
     }, /*#__PURE__*/React.createElement("span", {
       style: {
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: 800,
         letterSpacing: ".06em",
         color: "var(--mrt-navy)",
         background: "var(--mrt-chip-navy-bg)",
-        borderRadius: 6,
+        borderRadius: 8,
         padding: "3px 5px",
         flexShrink: 0
       }
@@ -8558,7 +8651,7 @@ function TourDetailPage(_ref19) {
     }
   }, "\uD83C\uDFE1 Add My Listing to This Tour \u2192"), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 10,
+      fontSize: 12,
       color: B.gray,
       marginTop: 6
     }
@@ -8675,6 +8768,8 @@ function TourDetailPage(_ref19) {
     }
   }, /*#__PURE__*/React.createElement("button", {
     onClick: () => setShowAdmin(false),
+    className: "mrt-back",
+    "aria-label": "Back",
     style: {
       background: "none",
       border: "none",
@@ -8696,6 +8791,7 @@ function TourDetailPage(_ref19) {
     type: "button",
     "aria-label": "Copy tour code ".concat(tour.code),
     style: {
+      minHeight: 44,
       marginLeft: "auto",
       background: "rgba(255,255,255,.2)",
       border: "none",
@@ -8736,6 +8832,7 @@ function TourDetailPage(_ref19) {
       marginBottom: 10
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "mrt-stop-row",
     style: {
       display: "flex",
       alignItems: "center",
@@ -8756,26 +8853,24 @@ function TourDetailPage(_ref19) {
       flexShrink: 0
     }
   }, i + 1), /*#__PURE__*/React.createElement("div", {
+    className: "mrt-stop-info",
     style: {
-      flex: 1
+      flex: 1,
+      minWidth: 0
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       fontWeight: 600,
-      fontSize: 13,
+      fontSize: 15,
       color: B.dark
     }
   }, l.address), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 13,
       color: B.gray
     }
-  }, "$", Number(l.price).toLocaleString(), " \xB7 ", l.agent, l.agentEmail ? /*#__PURE__*/React.createElement("a", {href: "mailto:" + l.agentEmail, style: {color: "#2F44A0", textDecoration: "none", fontWeight: 500, marginLeft: 4}}, "\u2709\uFE0F") : null, l.agentPhone ? /*#__PURE__*/React.createElement("a", {href: "tel:" + l.agentPhone, style: {color: "#2F44A0", textDecoration: "none", fontWeight: 500, marginLeft: 4}}, "\uD83D\uDCDE " + l.agentPhone) : null)), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      flexDirection: "column",
-      gap: 4
-    }
+  }, "$", Number(l.price).toLocaleString(), " \xB7 ", l.agent, l.agentEmail ? /*#__PURE__*/React.createElement("a", {href: "mailto:" + l.agentEmail, style: {color: "#2F44A0", textDecoration: "none", fontWeight: 500, marginLeft: 4}, className: "mrt-inline-tap", "aria-label": "Email " + l.agent}, LI("Mail", 16)) : null, l.agentPhone ? /*#__PURE__*/React.createElement("a", {href: "tel:" + l.agentPhone, style: {color: "#2F44A0", textDecoration: "none", fontWeight: 500, marginLeft: 4}}, "\uD83D\uDCDE " + l.agentPhone) : null)), /*#__PURE__*/React.createElement("div", {
+    className: "mrt-stop-actions"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: () => {
       if (editingStop === l.id) {
@@ -8802,12 +8897,11 @@ function TourDetailPage(_ref19) {
     style: {
       background: "#fff",
       border: "none",
-      borderRadius: 6,
-      padding: "4px 8px",
+      borderRadius: 10,
       cursor: "pointer",
       fontSize: 14
     }
-  }, LI("Pencil", 15)), /*#__PURE__*/React.createElement("button", {
+  }, LI("Pencil", 18)), /*#__PURE__*/React.createElement("button", {
     onClick: () => moveStop(i, -1),
     disabled: i === 0,
     "aria-label": "Move " + l.address + " earlier",
@@ -8815,12 +8909,11 @@ function TourDetailPage(_ref19) {
     style: {
       background: "#fff",
       border: "none",
-      borderRadius: 6,
-      padding: "4px 8px",
+      borderRadius: 10,
       cursor: i === 0 ? "default" : "pointer",
       opacity: i === 0 ? .35 : 1
     }
-  }, LI("ChevronUp", 15)), /*#__PURE__*/React.createElement("button", {
+  }, LI("ChevronUp", 18)), /*#__PURE__*/React.createElement("button", {
     onClick: () => moveStop(i, 1),
     disabled: i === adminListings.length - 1,
     "aria-label": "Move " + l.address + " later",
@@ -8828,25 +8921,24 @@ function TourDetailPage(_ref19) {
     style: {
       background: "#fff",
       border: "none",
-      borderRadius: 6,
-      padding: "4px 8px",
+      borderRadius: 10,
       cursor: i === adminListings.length - 1 ? "default" : "pointer",
       opacity: i === adminListings.length - 1 ? .35 : 1
     }
-  }, LI("ChevronDown", 15)), /*#__PURE__*/React.createElement("button", {
+  }, LI("ChevronDown", 18)), /*#__PURE__*/React.createElement("button", {
     onClick: () => deleteStop(l.id),
     "aria-label": "Remove " + l.address,
     title: "Remove listing",
+    className: "mrt-stop-remove",
     style: {
       background: "#FEE2E2",
       border: "none",
-      borderRadius: 6,
-      padding: "4px 8px",
+      borderRadius: 10,
       cursor: "pointer",
       color: "#9B1C1C",
       fontWeight: 700
     }
-  }, LI("Trash2", 15)))), editingStop === l.id && /*#__PURE__*/React.createElement("div", {
+  }, LI("Trash2", 18)))), editingStop === l.id && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 12,
       display: "flex",
@@ -8859,7 +8951,7 @@ function TourDetailPage(_ref19) {
       key: f
     }, /*#__PURE__*/React.createElement("label", {
       style: {
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: 700,
         textTransform: "uppercase",
         letterSpacing: .5,
@@ -9180,7 +9272,7 @@ function TourDetailPage(_ref19) {
     })),
     style: {
       border: "1.5px solid #E4E2DB",
-      borderRadius: 9,
+      borderRadius: 10,
       padding: "11px 12px",
       fontSize: 14
     }
@@ -9193,7 +9285,7 @@ function TourDetailPage(_ref19) {
     })),
     style: {
       border: "1.5px solid #E4E2DB",
-      borderRadius: 9,
+      borderRadius: 10,
       padding: "11px 12px",
       fontSize: 14
     }
@@ -9208,7 +9300,7 @@ function TourDetailPage(_ref19) {
     style: {
       width: "100%",
       border: "1.5px solid #E4E2DB",
-      borderRadius: 9,
+      borderRadius: 10,
       padding: "11px 12px",
       fontSize: 14,
       minHeight: 80,
@@ -9296,7 +9388,7 @@ function TourDetailPage(_ref19) {
   }, tour.agentName), tour.brokerageName && /*#__PURE__*/React.createElement("div", {
     style: {
       color: "rgba(255,255,255,.75)",
-      fontSize: 11
+      fontSize: 12
     }
   }, tour.brokerageName)), tour.brokerageLogo && /*#__PURE__*/React.createElement("img", {
     src: tour.brokerageLogo,
@@ -9307,6 +9399,7 @@ function TourDetailPage(_ref19) {
       objectFit: "contain"
     }
   })), /*#__PURE__*/React.createElement("div", {
+    className: "mrt-tour-backrow",
     style: {
       display: "flex",
       alignItems: "center",
@@ -9314,6 +9407,8 @@ function TourDetailPage(_ref19) {
     }
   }, /*#__PURE__*/React.createElement("button", {
     onClick: onBack,
+    className: "mrt-back",
+    "aria-label": "Back",
     style: {
       background: "none",
       border: "none",
@@ -9388,7 +9483,7 @@ function TourDetailPage(_ref19) {
       whiteSpace: "nowrap"
     }
   }, LI("Heart", 13, { marginRight: 5 }), favCount, " fav", /*#__PURE__*/React.createElement("span", { style: { opacity: .45, margin: "0 9px" } }, "·"), LI("Star", 13, { marginRight: 5 }), ratedCount, " rated"),
-  sorted.length>=2&&/*#__PURE__*/React.createElement("a",{href:"https://www.google.com/maps/dir/"+sorted.map(l=>encodeURIComponent((l.address||"")+" "+(l.city||""))).join("/"),target:"_blank",rel:"noreferrer",style:{background:"rgba(255,255,255,.2)",color:"#fff",borderRadius:7,padding:"3px 9px",fontSize:11,fontWeight:700,textDecoration:"none",whiteSpace:"nowrap",border:"1px solid rgba(255,255,255,.3)"}},LI("Map", 12, { marginRight: 4 }),"All Stops")
+  sorted.length>=2&&/*#__PURE__*/React.createElement("a",{href:"https://www.google.com/maps/dir/"+sorted.map(l=>encodeURIComponent((l.address||"")+" "+(l.city||""))).join("/"),target:"_blank",rel:"noreferrer",style:{background:"rgba(255,255,255,.2)",color:"#fff",borderRadius:8,padding:"0 12px",minHeight:44,display:"inline-flex",alignItems:"center",fontSize:13,fontWeight:700,textDecoration:"none",whiteSpace:"nowrap",border:"1px solid rgba(255,255,255,.3)"}},LI("Map", 12, { marginRight: 4 }),"All Stops")
 ))), isAdmin && /*#__PURE__*/React.createElement("div", {
     className: "mrt-tour-actions",
     style: {
@@ -9416,7 +9511,7 @@ function TourDetailPage(_ref19) {
   }, LI("Share2", 21)), /*#__PURE__*/React.createElement("span", {
     style: { fontSize: 12, fontWeight: 700 }
   }, "Share Tour"), /*#__PURE__*/React.createElement("span", {
-    style: { fontSize: 11, opacity: .7, lineHeight: 1.2 }
+    style: { fontSize: 12, opacity: .7, lineHeight: 1.2 }
   }, "Facebook · Text")), /*#__PURE__*/React.createElement("button", {
     onClick: () => setShowInvite(true),
     style: {
@@ -9443,7 +9538,7 @@ function TourDetailPage(_ref19) {
     }
   }, "Invite"), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       opacity: .7,
       lineHeight: 1.2
     }
@@ -9473,7 +9568,7 @@ function TourDetailPage(_ref19) {
     }
   }, "Sponsors"), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       opacity: .7,
       lineHeight: 1.2
     }
@@ -9507,7 +9602,7 @@ function TourDetailPage(_ref19) {
     }
   }, "Manage"), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       opacity: .7,
       lineHeight: 1.2
     }
@@ -9601,7 +9696,7 @@ function TourDetailPage(_ref19) {
       right: 0,
       background: B.gold,
       color: B.ink,
-      fontSize: 11.5,
+      fontSize: 12,
       fontWeight: 900,
       padding: "5px 14px 5px 18px",
       borderRadius: "0 0 0 16px",
@@ -9794,7 +9889,7 @@ function TourDetailPage(_ref19) {
     className: "mrt-sponsor-feature",
     style: {
       background: B.paper,
-      borderRadius: 14,
+      borderRadius: 16,
       padding: "16px",
       marginBottom: 10,
       border: "1px solid " + B.line
@@ -10048,8 +10143,8 @@ function TourDetailPage(_ref19) {
         background: "rgba(0,0,0,.4)",
         border: "none",
         borderRadius: "50%",
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
         cursor: "pointer",
         fontSize: 18,
         display: "flex",
@@ -10060,11 +10155,11 @@ function TourDetailPage(_ref19) {
     }, isFav ? LI("Heart", 20, { fill: "#FF6B6B" }) : LI("Heart", 20)), isRated &&/*#__PURE__*/React.createElement("div", {
       style: {
         position: "absolute",
-        bottom: (listing.photos || []).length > 1 ? 50 : 12,
+        bottom: (listing.photos || []).length > 1 ? 70 : 12,
         left: 14,
         background: "rgba(0,0,0,.82)",
         color: B.gold,
-        borderRadius: 6,
+        borderRadius: 8,
         padding: "3px 9px",
         fontSize: 12,
         fontWeight: 700
@@ -10097,12 +10192,13 @@ function TourDetailPage(_ref19) {
         gap: 6,
         background: "rgba(0,0,0,.75)",
         borderRadius: 10,
-        padding: "4px 6px",
+        padding: 4,
         backdropFilter: "blur(6px)",
         WebkitBackdropFilter: "blur(6px)"
       }
-    }, (listing.photos || []).slice(0, 3).map((photo, pi) => /*#__PURE__*/React.createElement("div", {
+    }, (listing.photos || []).slice(0, 2).map((photo, pi) => /*#__PURE__*/React.createElement("div", {
       key: pi,
+      className: "mrt-photo-thumb",
       onClick: e => {
         e.stopPropagation();
         setSelected(listing);
@@ -10111,7 +10207,7 @@ function TourDetailPage(_ref19) {
       style: {
         width: 40,
         height: 30,
-        borderRadius: 6,
+        borderRadius: 8,
         overflow: "hidden",
         cursor: "pointer",
         border: pi === 0 ? "2px solid " + B.gold : "2px solid rgba(255,255,255,.35)",
@@ -10134,18 +10230,19 @@ function TourDetailPage(_ref19) {
         setSubpage("gallery");
       },
       style: {
-        background: B.gold,
-        color: "#fff",
+        background: "#fff",
+        color: B.surface,
         border: "none",
-        borderRadius: 6,
-        padding: "3px 8px",
-        fontSize: 10,
+        borderRadius: 8,
+        padding: "0 12px",
+        minHeight: 44,
+        fontSize: 13,
         fontWeight: 700,
         cursor: "pointer",
         whiteSpace: "nowrap",
         lineHeight: 1.3
       }
-    }, (listing.photos || []).length > 3 ? "+".concat((listing.photos || []).length - 3, " More") : "All Photos"))), /*#__PURE__*/React.createElement("div", {
+    }, (listing.photos || []).length + " Photos"))), /*#__PURE__*/React.createElement("div", {
       style: {
         padding: "14px 16px"
       }
@@ -10159,7 +10256,7 @@ function TourDetailPage(_ref19) {
     }, /*#__PURE__*/React.createElement("h3", {
       style: {
         margin: 0,
-        fontSize: 16,
+        fontSize: 17,
         color: B.primary,
         fontFamily: "DM Sans, system-ui, sans-serif",
         flex: 1
@@ -10183,7 +10280,7 @@ function TourDetailPage(_ref19) {
       style: {
         flexShrink: 0,
         marginLeft: 8,
-        fontSize: 11,
+        fontSize: 12,
         color: B.gray,
         background: B.paper,
         border: "1px solid " + B.line,
@@ -10192,7 +10289,7 @@ function TourDetailPage(_ref19) {
     }, "Not rated")),/*#__PURE__*/React.createElement("div", {
       style: {
         color: B.gray,
-        fontSize: 12,
+        fontSize: 14,
         marginBottom: 10
       }
     }, listing.city), /*#__PURE__*/React.createElement("div", {
@@ -10214,7 +10311,7 @@ function TourDetailPage(_ref19) {
         ...(_ppsf>0?[{els:["$",_ppsf.toLocaleString(),"/sqft"],bg:"var(--mrt-chip-navy-bg)",bd:"var(--mrt-chip-navy-border)",c:B.navy}]:[]),
         ...(listing.priceReduced?[{els:[LI("ArrowDown",12,{color:"#C2410C"})," Reduced"],bg:"#FFF7F0",bd:"#F3C89A",c:"#C2410C"}]:[]),
       ];
-      return _chips.map((chip,i)=>/*#__PURE__*/React.createElement("span",{key:i,style:{background:chip.bg,border:"1px solid "+chip.bd,borderRadius:8,padding:"6px 9px",color:chip.c,fontWeight:600,fontSize:12,display:"inline-flex",alignItems:"center",gap:3}},...chip.els));
+      return _chips.map((chip,i)=>/*#__PURE__*/React.createElement("span",{key:i,style:{background:chip.bg,border:"1px solid "+chip.bd,borderRadius:8,padding:"6px 9px",color:chip.c,fontWeight:600,fontSize:13,display:"inline-flex",alignItems:"center",gap:3}},...chip.els));
     })()), note && /*#__PURE__*/React.createElement("div", {
       style: {
         background: "#F5EDD8",
@@ -10230,20 +10327,20 @@ function TourDetailPage(_ref19) {
       (() => {
         const _rs=(tour.ratingSubmissions||{})[listing.id];
         const _n=Array.isArray(_rs)?_rs.length:Object.keys(_rs||{}).length;
-        return _n>0?/*#__PURE__*/React.createElement("div",{style:{fontSize:11,color:B.gray,marginBottom:10,fontWeight:600,display:"inline-flex",alignItems:"center",gap:4}},LI("Users",11),_n===1?"1 agent rated":_n+" agents rated"):null;
+        return _n>0?/*#__PURE__*/React.createElement("div",{style:{fontSize: 12,color:B.gray,marginBottom:10,fontWeight:600,display:"inline-flex",alignItems:"center",gap:4}},LI("Users",11),_n===1?"1 agent rated":_n+" agents rated"):null;
       })()
     ), /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 12,
+        fontSize: 14,
         color: B.gray,
-        marginBottom: 10
+        marginBottom: 12
       }
-    }, LI("User", 12, { color: B.gray, marginRight: 4 }), /*#__PURE__*/React.createElement("span", {
+    }, LI("User", 14, { color: B.gray, marginRight: 4 }), /*#__PURE__*/React.createElement("span", {
       style: {
         color: B.dark,
         fontWeight: 600
       }
-    }, listing.agent), " \xB7 Listing Agent", listing.agentEmail ? /*#__PURE__*/React.createElement("a", {href: "mailto:" + listing.agentEmail, style: {color: B.navy, textDecoration: "none", marginLeft: 6, fontWeight: 500, display: "inline-flex", verticalAlign: "middle"}}, LI("Mail", 12)) : null, listing.agentPhone ? /*#__PURE__*/React.createElement("a", {href: "tel:" + listing.agentPhone, style: {color: B.navy, textDecoration: "none", marginLeft: 6, fontWeight: 500, display: "inline-flex", alignItems: "center", gap: 3}}, LI("Phone", 12), listing.agentPhone) : null), /*#__PURE__*/React.createElement("div", {
+    }, listing.agent), " \xB7 Listing Agent", listing.agentEmail ? /*#__PURE__*/React.createElement("a", {className: "mrt-inline-tap", "aria-label": "Email " + listing.agent, href: "mailto:" + listing.agentEmail, style: {color: B.navy, textDecoration: "none", marginLeft: 6, fontWeight: 500, display: "inline-flex", verticalAlign: "middle"}}, LI("Mail", 12)) : null, listing.agentPhone ? /*#__PURE__*/React.createElement("a", {href: "tel:" + listing.agentPhone, style: {color: B.navy, textDecoration: "none", marginLeft: 6, fontWeight: 500, display: "inline-flex", alignItems: "center", gap: 3}}, LI("Phone", 12), listing.agentPhone) : null), /*#__PURE__*/React.createElement("div", {
       style: {
         display: "flex",
         gap: 8
@@ -10263,8 +10360,9 @@ function TourDetailPage(_ref19) {
         border: "1px solid " + B.line,
         borderRadius: 10,
         padding: "10px 0",
+        minHeight: 44,
         fontWeight: 700,
-        fontSize: 13,
+        fontSize: 14,
         textDecoration: "none"
       }
     }, LI("Navigation", 13), "Directions"), /*#__PURE__*/React.createElement("button", {
@@ -10280,9 +10378,10 @@ function TourDetailPage(_ref19) {
         border: "none",
         borderRadius: 10,
         padding: "10px 0",
+        minHeight: 44,
         fontWeight: 700,
         cursor: "pointer",
-        fontSize: 13,
+        fontSize: 14,
         boxShadow: "0 3px 10px rgba(47,68,160,.25)"
       }
     }, hasOwnRating ? /*#__PURE__*/React.createElement(React.Fragment, null, LI("RotateCcw", 14), " Re-Rate") : /*#__PURE__*/React.createElement(React.Fragment, null, LI("Star", 14), " Rate Home")))));
@@ -10403,7 +10502,7 @@ function SponsorsPage(_ref22) {
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
     style: {
       display: "block",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       textTransform: "uppercase",
       letterSpacing: .5,
@@ -10519,7 +10618,7 @@ function SponsorsPage(_ref22) {
     }, /*#__PURE__*/React.createElement("label", {
       style: {
         display: "block",
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: 700,
         textTransform: "uppercase",
         letterSpacing: .5,
@@ -10649,9 +10748,9 @@ function SponsorsPage(_ref22) {
       right: 8,
       background: B.gold,
       color: "#fff",
-      borderRadius: 6,
+      borderRadius: 8,
       padding: "2px 7px",
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: 700,
       zIndex: 1
     }
@@ -10687,7 +10786,7 @@ function SponsorsPage(_ref22) {
     }
   }, "\uD83C\uDFE2"), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 10,
+      fontSize: 12,
       color: B.gray
     }
   }, isAdmin ? "Tap to add logo" : "Logo coming soon"))), /*#__PURE__*/React.createElement("div", {
@@ -10705,7 +10804,7 @@ function SponsorsPage(_ref22) {
     }
   }, sp.name), sp.tagline && sp.tagline !== "Your tagline here" && /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: B.gray,
       lineHeight: 1.4
     }
@@ -10717,7 +10816,7 @@ function SponsorsPage(_ref22) {
     style: {
       display: "inline-block",
       marginTop: 8,
-      fontSize: 11,
+      fontSize: 12,
       color: B.gold,
       fontWeight: 700,
       textDecoration: "none"
@@ -10726,7 +10825,7 @@ function SponsorsPage(_ref22) {
     style: {
       marginTop: 28,
       background: "#fff",
-      borderRadius: 14,
+      borderRadius: 16,
       padding: "16px 18px",
       textAlign: "center",
       boxShadow: "0 1px 6px rgba(0,0,0,.06)"
@@ -10924,7 +11023,7 @@ const RequestATourInlineForm = React.forwardRef(function (_ref24, ref) {
     ref: ref,
     style: {
       background: "#fff",
-      borderRadius: 18,
+      borderRadius: 16,
       boxShadow: "0 2px 16px rgba(0,0,0,.1)",
       border: "2px solid ".concat(B.gold, "40"),
       marginTop: 8,
@@ -10941,7 +11040,7 @@ const RequestATourInlineForm = React.forwardRef(function (_ref24, ref) {
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     style: {
       color: B.gold,
-      fontSize: 10,
+      fontSize: 12,
       textTransform: "uppercase",
       letterSpacing: 1.5,
       fontWeight: 700
@@ -11045,7 +11144,7 @@ const RequestATourInlineForm = React.forwardRef(function (_ref24, ref) {
       })),
       style: {
         border: "1.5px solid #E4E2DB",
-        borderRadius: 9,
+        borderRadius: 10,
         padding: "11px 12px",
         fontSize: 14,
         outline: "none",
@@ -11075,7 +11174,7 @@ const RequestATourInlineForm = React.forwardRef(function (_ref24, ref) {
     style: {
       width: "100%",
       border: "1.5px solid ".concat(addrConfirmed ? "#2D6A4F" : "#E4E2DB"),
-      borderRadius: 9,
+      borderRadius: 10,
       padding: addrConfirmed ? "11px 36px 11px 12px" : "11px 12px",
       fontSize: 14,
       outline: "none",
@@ -11153,7 +11252,7 @@ const RequestATourInlineForm = React.forwardRef(function (_ref24, ref) {
       }
     }, (_s$structured_formatt3 = s.structured_formatting) === null || _s$structured_formatt3 === void 0 ? void 0 : _s$structured_formatt3.main_text), /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 11,
+        fontSize: 12,
         color: B.gray
       }
     }, (_s$structured_formatt4 = s.structured_formatting) === null || _s$structured_formatt4 === void 0 ? void 0 : _s$structured_formatt4.secondary_text)));
@@ -11167,7 +11266,7 @@ const RequestATourInlineForm = React.forwardRef(function (_ref24, ref) {
     maxLength: 100,
     style: {
       border: "1.5px solid #E4E2DB",
-      borderRadius: 9,
+      borderRadius: 10,
       padding: "11px 12px",
       fontSize: 14,
       outline: "none",
@@ -11177,7 +11276,7 @@ const RequestATourInlineForm = React.forwardRef(function (_ref24, ref) {
   }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
     style: {
       display: "block",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       textTransform: "uppercase",
       letterSpacing: .5,
@@ -11193,7 +11292,7 @@ const RequestATourInlineForm = React.forwardRef(function (_ref24, ref) {
     })),
     style: {
       border: "1.5px solid #E4E2DB",
-      borderRadius: 9,
+      borderRadius: 10,
       padding: "11px 12px",
       fontSize: 14,
       outline: "none",
@@ -11211,7 +11310,7 @@ const RequestATourInlineForm = React.forwardRef(function (_ref24, ref) {
     rows: 3,
     style: {
       border: "1.5px solid #E4E2DB",
-      borderRadius: 9,
+      borderRadius: 10,
       padding: "11px 12px",
       fontSize: 14,
       outline: "none",
@@ -11760,9 +11859,9 @@ function ToursDashboard(_ref26) {
     style: {
       background: B.goldDeep,
       color: "#fff",
-      borderRadius: 5,
+      borderRadius: 8,
       padding: "2px 7px",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 800,
       letterSpacing: .3,
       flexShrink: 0
@@ -11770,7 +11869,7 @@ function ToursDashboard(_ref26) {
   }, "#1"), /*#__PURE__*/React.createElement("span", {
     style: {
       color: B.gray,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 600,
       letterSpacing: 1.6,
       textTransform: "uppercase"
@@ -11809,7 +11908,7 @@ function ToursDashboard(_ref26) {
     }
   }, "Team"), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: B.muted,
       lineHeight: 1.2
     }
@@ -11841,7 +11940,7 @@ function ToursDashboard(_ref26) {
     }
   }, "Requests"), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: B.muted,
       lineHeight: 1.2
     }
@@ -11853,7 +11952,7 @@ function ToursDashboard(_ref26) {
       background: "#9B1C1C",
       color: "#fff",
       borderRadius: "50%",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 800,
       width: 18,
       height: 18,
@@ -11888,7 +11987,7 @@ function ToursDashboard(_ref26) {
     }
   }, "New Tour"), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: B.muted,
       lineHeight: 1.2
     }
@@ -11920,7 +12019,7 @@ function ToursDashboard(_ref26) {
     }
   }, "Logout"), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: B.muted,
       lineHeight: 1.2
     }
@@ -11934,6 +12033,7 @@ function ToursDashboard(_ref26) {
       paddingBottom: 0
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "mrt-dash-spacer",
     style: {
       flex: "1 1 0",
       minWidth: 0
@@ -11942,9 +12042,9 @@ function ToursDashboard(_ref26) {
     className: "mrt-dash-tagline-action",
     style: { alignItems: "center", gap: 8 }
   }, /*#__PURE__*/React.createElement("span", {
-    style: { background: B.goldDeep, color: "#fff", borderRadius: 5, padding: "2px 7px", fontSize: 11, fontWeight: 800, letterSpacing: .3, flexShrink: 0 }
+    style: { background: B.goldDeep, color: "#fff", borderRadius: 8, padding: "2px 7px", fontSize: 12, fontWeight: 800, letterSpacing: .3, flexShrink: 0 }
   }, "#1"), /*#__PURE__*/React.createElement("span", {
-    style: { color: B.gray, fontSize: 11, fontWeight: 600, letterSpacing: 1.6, textTransform: "uppercase", whiteSpace: "nowrap" }
+    style: { color: B.gray, fontSize: 12, fontWeight: 600, letterSpacing: 1.6, textTransform: "uppercase", whiteSpace: "nowrap" }
   }, "Real Estate Home Tours App"))), !isAdmin && /*#__PURE__*/React.createElement("button", {
     className: "mrt-btn--ghost mrt-press mrt-dash-login-action",
     onClick: onAdminLogin,
@@ -12199,6 +12299,7 @@ function ToursDashboard(_ref26) {
         boxShadow: _dAway===0?"0 0 0 2px "+B.red+",0 6px 28px rgba(155,28,28,.18)":"var(--mrt-shadow-soft)"
       }
     }, /*#__PURE__*/React.createElement("div", {
+      className: "mrt-tourcard-head",
       style: {
         background: B.paper,
         padding: "16px 16px 14px",
@@ -12225,8 +12326,8 @@ function ToursDashboard(_ref26) {
     })), /*#__PURE__*/React.createElement("div", null,
       _badge&&(_badge.live?/*#__PURE__*/React.createElement("div",{style:{display:"inline-flex",alignItems:"center",gap:6,marginBottom:6}},
         /*#__PURE__*/React.createElement("span",{className:"mrt-live-dot",style:{width:7,height:7,borderRadius:"50%",background:B.red,display:"inline-block",flexShrink:0}}),
-        /*#__PURE__*/React.createElement("span",{style:{fontSize:11,fontWeight:800,letterSpacing:.5,textTransform:"uppercase",color:B.red}},"Live today")
-      ):/*#__PURE__*/React.createElement("div",{style:{display:"inline-block",background:_badge.bg,color:"#fff",fontSize:9.5,fontWeight:800,borderRadius:5,padding:"2px 8px",marginBottom:5,letterSpacing:.6,textTransform:"uppercase"}},_badge.l)),
+        /*#__PURE__*/React.createElement("span",{style:{fontSize: 12,fontWeight:800,letterSpacing:.5,textTransform:"uppercase",color:B.red}},"Live today")
+      ):/*#__PURE__*/React.createElement("div",{style:{display:"inline-block",background:_badge.bg,color:"#fff",fontSize: 12,fontWeight:800,borderRadius: 8,padding:"2px 8px",marginBottom:5,letterSpacing:.6,textTransform:"uppercase"}},_badge.l)),
       /*#__PURE__*/React.createElement("div", {
       style: {
         color: B.ink,
@@ -12239,7 +12340,7 @@ function ToursDashboard(_ref26) {
     }, tour.name), /*#__PURE__*/React.createElement("div", {
       style: {
         color: B.muted,
-        fontSize: 12.5,
+        fontSize: 14,
         fontWeight: 600,
         marginTop: 5,
         display: "flex",
@@ -12273,7 +12374,7 @@ function ToursDashboard(_ref26) {
         border: "1px solid #F2D9D7",
         color: "#A23B38"
       }
-    }, LI("Heart", 12, { color: "#A23B38" }), favCount)))), isAdmin && /*#__PURE__*/React.createElement("div",{style:{display:"flex",gap:4,flexShrink:0,marginTop:1}},
+    }, LI("Heart", 12, { color: "#A23B38" }), favCount)))), isAdmin && /*#__PURE__*/React.createElement("div",{className:"mrt-tourcard-tools",style:{display:"flex",gap:8,flexShrink:0,marginTop:1}},
       /*#__PURE__*/React.createElement("button",{
         onClick:async e=>{e.stopPropagation();
           /* A copy must not inherit anything that identifies the original or asserts money.
@@ -12292,21 +12393,21 @@ function ToursDashboard(_ref26) {
         title:"Duplicate tour",
         "aria-label":"Duplicate "+tour.name,
         className:"btn-hover",
-        style:{background:"transparent",border:"1px solid "+B.line,color:B.gray,borderRadius:9,width:34,height:34,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}
+        style:{background:"transparent",border:"1px solid "+B.line,color:B.gray,borderRadius:10,width:44,height:44,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}
       },LI("Copy",16,{color:B.gray})),
       /*#__PURE__*/React.createElement("button",{
         onClick:async e=>{e.stopPropagation();try{if(onSaveTour)await onSaveTour({...tour,archived:!tour.archived});else onUpdateTour({...tour,archived:!tour.archived});}catch(err){showToast("\u26A0\uFE0F "+(err.message||"Tour could not be updated."),"error",6000);}},
         title: tour.archived ? "Unarchive tour" : "Archive tour",
         "aria-label":(tour.archived ? "Unarchive " : "Archive ")+tour.name,
         className:"btn-hover",
-        style:{background:"transparent",border:"1px solid "+B.line,color:B.gray,borderRadius:9,width:34,height:34,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}
+        style:{background:"transparent",border:"1px solid "+B.line,color:B.gray,borderRadius:10,width:44,height:44,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}
       },LI(tour.archived?"ArchiveRestore":"Archive",16,{color:B.gray})),
       !tour.archived && /*#__PURE__*/React.createElement("button",{
         onClick:e=>{e.stopPropagation();setConfirmDelete(tour.id);},
         title:"Cancel tour",
         "aria-label":"Cancel tour "+tour.name,
         className:"btn-hover",
-        style:{background:"transparent",border:"1px solid #EAD4D2",color:"#A23B38",borderRadius:9,width:34,height:34,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}
+        style:{background:"transparent",border:"1px solid #EAD4D2",color:"#A23B38",borderRadius:10,width:44,height:44,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}
       },LI("Trash2",16,{color:"#A23B38"}))
     )), /*#__PURE__*/React.createElement("div", {
       className: "mrt-tourcard-foot",
@@ -12362,7 +12463,7 @@ function ToursDashboard(_ref26) {
           color: "#fff",
           borderRadius: 4,
           padding: "1px 5px",
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: 800
         }
       }, "#", i + 1), ((_tour$favorites2 = tour.favorites) === null || _tour$favorites2 === void 0 ? void 0 : _tour$favorites2[l.id]) && /*#__PURE__*/React.createElement("div", {
@@ -12370,7 +12471,7 @@ function ToursDashboard(_ref26) {
           position: "absolute",
           bottom: 3,
           right: 3,
-          fontSize: 10,
+          fontSize: 12,
           lineHeight: 0
         }
       }, LI("Heart", 11, { fill: "#A23B38", color: "#A23B38" })));
@@ -12684,6 +12785,8 @@ function TeamPage(_ref28) {
     }
   }, /*#__PURE__*/React.createElement("button", {
     onClick: onBack,
+    className: "mrt-back",
+    "aria-label": "Back",
     style: {
       background: "none",
       border: "none",
@@ -12694,7 +12797,7 @@ function TeamPage(_ref28) {
   }, "\u2190"), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     style: {
       color: B.gold,
-      fontSize: 10,
+      fontSize: 12,
       textTransform: "uppercase",
       letterSpacing: 1.5,
       fontWeight: 700
@@ -12713,7 +12816,7 @@ function TeamPage(_ref28) {
     style: {
       height: 40,
       objectFit: "contain",
-      borderRadius: 6,
+      borderRadius: 8,
       marginLeft: "auto",
       background: "#fff",
       padding: 3
@@ -12727,7 +12830,7 @@ function TeamPage(_ref28) {
     style: {
       background: "linear-gradient(135deg,var(--mrt-navy),var(--mrt-navy-2))",
       border: "1px solid rgba(47,68,160,.35)",
-      borderRadius: 14,
+      borderRadius: 16,
       padding: "18px 20px",
       marginBottom: 20,
       display: "flex",
@@ -12762,7 +12865,7 @@ function TeamPage(_ref28) {
       color: "var(--mrt-navy-2)",
       borderRadius: 999,
       padding: "2px 9px",
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: 800,
       letterSpacing: ".06em",
       textTransform: "uppercase",
@@ -12777,7 +12880,7 @@ function TeamPage(_ref28) {
   }, (currentUser === null || currentUser === void 0 ? void 0 : currentUser.email) || SUPER_ADMIN_EMAIL), /*#__PURE__*/React.createElement("div", {
     style: {
       color: "rgba(255,255,255,.42)",
-      fontSize: 11,
+      fontSize: 12,
       marginTop: 2
     }
   }, "Full access \xB7 Cannot be removed"))), /*#__PURE__*/React.createElement("div", {
@@ -12810,7 +12913,7 @@ function TeamPage(_ref28) {
     style: {
       background: "var(--mrt-paper)",
       border: "1px dashed var(--mrt-hair)",
-      borderRadius: 14,
+      borderRadius: 16,
       padding: "18px 16px",
       marginBottom: 16
     }
@@ -13010,7 +13113,7 @@ function TeamPage(_ref28) {
     style: {
       marginTop: 6,
       padding: "4px 9px",
-      fontSize: 11
+      fontSize: 12
     }
   }, LI("Shield", 11), "Sub-Admin")), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -13085,7 +13188,7 @@ function TeamPage(_ref28) {
       }
     }, label), /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 11,
+        fontSize: 12,
         color: "var(--mrt-muted)",
         lineHeight: 1.5,
         marginTop: 2
@@ -13119,6 +13222,7 @@ function PublicMasthead(_ref) {
       borderBottom: "1px solid var(--mrt-hair)"
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "mrt-col",
     style: {
       maxWidth: 680,
       margin: "0 auto",
@@ -13569,7 +13673,7 @@ function RequestListingPage(_ref31) {
     }
   }, /*#__PURE__*/React.createElement(PublicMasthead, {
     onBack: onBack,
-    eyebrow: "Tour Sign Up",
+    eyebrow: "Join a Tour",
     headline: !signupIntent ? "How would you like to join?" : isAttendance ? "Attend a Tour" : "Feature Your Listing on a Tour",
     sub: !signupIntent ? "Choose whether to include a property or attend without a listing." : isAttendance ? "Join fellow agents previewing upcoming inventory. Attendance is reserved for licensed agents and registered sponsors." : "Submit your listing for an upcoming MarketReady tour. Spots are limited to 8 homes per tour."
   }), /*#__PURE__*/React.createElement("div", {
@@ -13591,7 +13695,7 @@ function RequestListingPage(_ref31) {
         style: {flex: "1 1 220px", minHeight: 44},
         onClick: () => {setSignupIntent(value); setError("");}
       }, label))),
-    /*#__PURE__*/React.createElement("p", {style: {fontSize: 13, color: "var(--mrt-muted)", marginBottom: 0}},
+    /*#__PURE__*/React.createElement("p", {style: {fontSize: 13, lineHeight: 1.5, color: "var(--mrt-muted)", margin: "12px 0 0"}},
       "Include my listing sends a property for the organizer to review. Attend without a listing reserves attendance only.")),
   /*#__PURE__*/React.createElement("div", {
     className: "mrt-card",
@@ -13662,6 +13766,7 @@ function RequestListingPage(_ref31) {
       display: "flex",
       alignItems: "center",
       gap: 8,
+      minHeight: 44,
       padding: "9px 14px",
       borderRadius: "var(--mrt-radius-pill)",
       cursor: "pointer",
@@ -13673,8 +13778,8 @@ function RequestListingPage(_ref31) {
   }, fields.tourId === t.id ? LI("Check", 13, { color: "#fff" }) : /*#__PURE__*/React.createElement(TourDot, { tour: t, size: 9 }), /*#__PURE__*/React.createElement("span", {
     style: { fontWeight: 700, fontSize: 13 }
   }, t.name), /*#__PURE__*/React.createElement("span", {
-    style: { fontSize: 11, fontWeight: 500, opacity: fields.tourId === t.id ? .85 : .65 }
-  }, t.date, " · ", t.time))))), signupIntent === "listing" && /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: 13, fontWeight: 500, opacity: fields.tourId === t.id ? .9 : .8 }
+  }, (t.date ? new Date(t.date + "T12:00:00").toLocaleDateString("en-US", {month: "short", day: "numeric"}) : ""), " · ", t.time))))), signupIntent === "listing" && /*#__PURE__*/React.createElement("div", {
     className: "mrt-card mrt-card--soft",
     style: {
       padding: 20,
@@ -13733,7 +13838,7 @@ function RequestListingPage(_ref31) {
       width: 22,
       height: 22,
       cursor: "pointer",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       display: "flex",
       alignItems: "center",
@@ -13779,13 +13884,13 @@ function RequestListingPage(_ref31) {
       }
     }, (_s$structured_formatt5 = s.structured_formatting) === null || _s$structured_formatt5 === void 0 ? void 0 : _s$structured_formatt5.main_text), /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 11,
+        fontSize: 12,
         color: "var(--mrt-muted)"
       }
     }, (_s$structured_formatt6 = s.structured_formatting) === null || _s$structured_formatt6 === void 0 ? void 0 : _s$structured_formatt6.secondary_text)));
   }))), /*#__PURE__*/React.createElement("p", {
     id: "mrt-address-help",
-    style: { margin: "6px 2px 10px", color: "var(--mrt-muted)", fontSize: 11, lineHeight: 1.45 }
+    style: { margin: "6px 2px 10px", color: "var(--mrt-muted)", fontSize: 12, lineHeight: 1.45 }
   }, addrConfirmed ? "Address confirmed." : "Choose a suggestion when available, or enter the complete address manually."), fields.address && /*#__PURE__*/React.createElement(MrtIconField, {
     icon: "MapPin",
     id: "mrt-property-city",
@@ -13865,7 +13970,7 @@ function RequestListingPage(_ref31) {
     }
   }, "Click to upload a photo"), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: "var(--mrt-muted)"
     }
   }, "JPG, PNG — 1 photo max")), /*#__PURE__*/React.createElement("input", {
@@ -13922,7 +14027,7 @@ function RequestListingPage(_ref31) {
       width: 20,
       height: 20,
       cursor: "pointer",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       display: "flex",
       alignItems: "center",
@@ -13935,7 +14040,7 @@ function RequestListingPage(_ref31) {
       left: 4,
       background: "var(--mrt-navy)",
       color: "#fff",
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: 700,
       letterSpacing: ".04em",
       borderRadius: 4,
@@ -14014,7 +14119,7 @@ function AttendanceListingForm({request, tours, onSaveTour, onDone, onCancel}) {
       id: "attendance-tour-" + request.id, className: "mrt-field", value: tourId,
       style: {margin: "8px 0 12px", fontSize: 16}, onChange: event => setTourId(event.target.value)
     }, React.createElement("option", {value: ""}, "Select a tour"), available.map(tour =>
-      React.createElement("option", {key: tour.id, value: tour.id}, tour.name + " · " + tour.date))),
+      React.createElement("option", {key: tour.id, value: tour.id}, tour.name + " · " + (tour.date ? new Date(tour.date + "T12:00:00").toLocaleDateString("en-US", {month: "short", day: "numeric"}) : "")))),
     existing ? React.createElement("p", {role: "status"}, "A listing has already been added from this request: " + existing.address)
       : target && React.createElement(AddListingForm, {
         key: request.id + "/" + tourId,
@@ -14288,6 +14393,8 @@ function ListingRequestsAdmin(_ref34) {
     }
   }, /*#__PURE__*/React.createElement("button", {
     onClick: onBack,
+    className: "mrt-back",
+    "aria-label": "Back",
     style: {
       background: "none",
       border: "none",
@@ -14302,7 +14409,7 @@ function ListingRequestsAdmin(_ref34) {
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       color: B.gold,
-      fontSize: 10,
+      fontSize: 12,
       textTransform: "uppercase",
       letterSpacing: 1.5,
       fontWeight: 700
@@ -14319,7 +14426,7 @@ function ListingRequestsAdmin(_ref34) {
       background: B.gold,
       color: "#fff",
       borderRadius: "50%",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 800,
       padding: "2px 7px",
       marginLeft: 6
@@ -14329,7 +14436,7 @@ function ListingRequestsAdmin(_ref34) {
       background: B.gold,
       color: "#fff",
       borderRadius: "50%",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 800,
       padding: "2px 7px",
       marginLeft: 6
@@ -14341,7 +14448,7 @@ function ListingRequestsAdmin(_ref34) {
     style: {
       height: 65,
       objectFit: "contain",
-      borderRadius: 6,
+      borderRadius: 8,
       background: "#fff",
       padding: 3
     }
@@ -14492,7 +14599,7 @@ function ListingRequestsAdmin(_ref34) {
       background: "var(--mrt-gold-chip-bg)",
       color: "var(--mrt-gold-deep)",
       borderRadius: 999,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       padding: "4px 10px",
       flexShrink: 0,
@@ -14504,7 +14611,7 @@ function ListingRequestsAdmin(_ref34) {
       background: "var(--mrt-neutral-chip-bg)",
       color: "var(--mrt-muted)",
       borderRadius: 999,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       padding: "4px 10px",
       flexShrink: 0,
@@ -14571,7 +14678,7 @@ function ListingRequestsAdmin(_ref34) {
     style: {
       color: "var(--mrt-gold-deep)",
       background: "var(--mrt-gold-chip-bg)",
-      borderRadius: 6,
+      borderRadius: 8,
       padding: "6px 8px",
       marginTop: 2,
       display: "flex",
@@ -14580,7 +14687,7 @@ function ListingRequestsAdmin(_ref34) {
   }, LI("Pencil", 12), req.notes), /*#__PURE__*/React.createElement("div", {
     style: {
       color: "var(--mrt-muted-2)",
-      fontSize: 11,
+      fontSize: 12,
       marginTop: 4
     }
   }, "Submitted: ", new Date(req.submittedAt).toLocaleDateString("en-US", {
@@ -14693,7 +14800,7 @@ function ListingRequestsAdmin(_ref34) {
       style: {
         ...statusStyle,
         borderRadius: 999,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: 700,
         padding: "4px 10px",
         flexShrink: 0,
@@ -14757,7 +14864,7 @@ function ListingRequestsAdmin(_ref34) {
         color: "var(--mrt-gold-deep)",
         marginTop: 6,
         background: "var(--mrt-gold-chip-bg)",
-        borderRadius: 6,
+        borderRadius: 8,
         padding: "6px 8px",
         display: "flex",
         gap: 6
@@ -14963,10 +15070,10 @@ function ContactPage(_ref36) {
     className: "mrt-eyebrow",
     style: { marginBottom: 14 }
   }, "Reach Us Directly"), /*#__PURE__*/React.createElement("div", {
-    style: { display: "flex", flexDirection: "column", gap: 12 }
+    style: { display: "flex", flexDirection: "column", gap: 4 }
   }, /*#__PURE__*/React.createElement("a", {
     href: "mailto:marketreadytours@gmail.com",
-    style: { color: "var(--mrt-ink)", textDecoration: "none", display: "flex", alignItems: "center", gap: 12 }
+    style: { color: "var(--mrt-ink)", textDecoration: "none", display: "flex", alignItems: "center", gap: 12, minHeight: 44 }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
       background: "var(--mrt-chip-navy-bg)",
@@ -14985,7 +15092,7 @@ function ContactPage(_ref36) {
     href: "https://www.marketreadytours.com",
     target: "_blank",
     rel: "noreferrer",
-    style: { color: "var(--mrt-ink)", textDecoration: "none", display: "flex", alignItems: "center", gap: 12 }
+    style: { color: "var(--mrt-ink)", textDecoration: "none", display: "flex", alignItems: "center", gap: 12, minHeight: 44 }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
       background: "var(--mrt-chip-navy-bg)",
@@ -15299,7 +15406,7 @@ function SponsorSignupPage(_ref38) {
   }, /*#__PURE__*/React.createElement(TourDot, { tour: t, size: 10 }), /*#__PURE__*/React.createElement("div", { style: { flex: 1 } }, /*#__PURE__*/React.createElement("div", {
     style: { fontWeight: 700, fontSize: 14 }
   }, t.name), /*#__PURE__*/React.createElement("div", {
-    style: { fontSize: 11.5, color: "var(--mrt-muted)", marginTop: 2 }
+    style: { fontSize: 12, color: "var(--mrt-muted)", marginTop: 2 }
   }, new Date(t.date + "T12:00:00").toLocaleDateString("en-US", {
     month: "short",
     day: "numeric"
@@ -15333,7 +15440,7 @@ function SponsorSignupPage(_ref38) {
       right: 16,
       background: "var(--mrt-gold)",
       color: "var(--mrt-ink-2)",
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: 800,
       letterSpacing: ".08em",
       padding: "3px 9px",
@@ -15389,7 +15496,7 @@ function SponsorSignupPage(_ref38) {
       left: 20,
       background: "var(--mrt-gold)",
       color: "var(--mrt-ink-2)",
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: 800,
       letterSpacing: ".08em",
       padding: "3px 9px",
@@ -16059,7 +16166,7 @@ function App() {
       width: 120,
       height: 20,
       background: "rgba(255,255,255,.2)",
-      borderRadius: 6
+      borderRadius: 8
     }
   }), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -16079,7 +16186,7 @@ function App() {
     key: i,
     style: {
       background: "#fff",
-      borderRadius: 18,
+      borderRadius: 16,
       overflow: "hidden",
       boxShadow: "0 2px 12px rgba(0,0,0,.06)"
     }
@@ -16147,12 +16254,12 @@ function App() {
     className: "mrt-topnav-tagline",
     style: { display: "flex", alignItems: "center", gap: 7, marginLeft: 14 }
   }, /*#__PURE__*/React.createElement("span", {
-    style: { background: B.goldDeep, color: "#fff", borderRadius: 5, padding: "2px 7px", fontSize: 11, fontWeight: 800, letterSpacing: .3, flexShrink: 0 }
+    style: { background: B.goldDeep, color: "#fff", borderRadius: 8, padding: "2px 7px", fontSize: 12, fontWeight: 800, letterSpacing: .3, flexShrink: 0 }
   }, "#1"), /*#__PURE__*/React.createElement("span", {
-    style: { color: B.gray, fontSize: 11, fontWeight: 600, letterSpacing: 1.6, textTransform: "uppercase", whiteSpace: "nowrap" }
+    style: { color: B.gray, fontSize: 12, fontWeight: 600, letterSpacing: 1.6, textTransform: "uppercase", whiteSpace: "nowrap" }
   }, "Real Estate Home Tours App")), /*#__PURE__*/React.createElement("nav", {
     className: "mrt-topnav-links"
-  }, [{ label: "Tours", pg: "dashboard", h: "/" }, { label: "Sponsor", pg: "sponsor-signup", h: "/sponsor-signup" }, { label: "Tour Sign Up", pg: "tour-signup", h: "/tour-signup" }, { label: "List Home", pg: "request", h: "/request" }, { label: "Contact", pg: "contact", h: "/contact" }].map(function (it) {
+  }, [{ label: "Tours", pg: "dashboard", h: "/" }, { label: "Sponsor", pg: "sponsor-signup", h: "/sponsor-signup" }, { label: "Join a Tour", pg: "tour-signup", h: "/tour-signup" }, { label: "List Home", pg: "request", h: "/request" }, { label: "Contact", pg: "contact", h: "/contact" }].map(function (it) {
     return /*#__PURE__*/React.createElement("button", {
       key: it.label,
       onClick: function () { setActiveTourId(null); setPage(it.pg); window.location.hash = it.h; },
@@ -16169,7 +16276,7 @@ function App() {
       top: 4,
       right: 4,
       zIndex: 9999,
-      fontSize: 10,
+      fontSize: 12,
       padding: "2px 8px",
       borderRadius: 10,
       background: _fb && !fbLoadError ? "#E6F2EA" : "#F7E7E7",
@@ -16462,8 +16569,10 @@ function App() {
       alignItems: "center",
       gap: 3,
       color: page === "dashboard" ? B.gold : "#ffffff",
-      fontWeight: page === "dashboard" ? 700 : 400,
-      fontSize: 11
+      fontWeight: page === "dashboard" ? 700 : 500,
+      whiteSpace: "nowrap",
+      padding: 0,
+      fontSize: 12
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
@@ -16484,8 +16593,10 @@ function App() {
       alignItems: "center",
       gap: 3,
       color: page === "sponsor-signup" ? B.gold : "#ffffff",
-      fontWeight: page === "sponsor-signup" ? 700 : 400,
-      fontSize: 11
+      fontWeight: page === "sponsor-signup" ? 700 : 500,
+      whiteSpace: "nowrap",
+      padding: 0,
+      fontSize: 12
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
@@ -16506,14 +16617,16 @@ function App() {
       alignItems: "center",
       gap: 3,
       color: page === "tour-signup" ? B.gold : "#ffffff",
-      fontWeight: page === "tour-signup" ? 700 : 400,
-      fontSize: 11
+      fontWeight: page === "tour-signup" ? 700 : 500,
+      whiteSpace: "nowrap",
+      padding: 0,
+      fontSize: 12
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 20
     }
-  }, LI("CalendarPlus", 22)), "Tour Sign Up"), /*#__PURE__*/React.createElement("button", {
+  }, LI("CalendarPlus", 22)), "Join a Tour"), /*#__PURE__*/React.createElement("button", {
     onClick: () => {
       setPage("request");
       window.location.hash = "/request";
@@ -16528,8 +16641,10 @@ function App() {
       alignItems: "center",
       gap: 3,
       color: page === "request" ? B.gold : "#ffffff",
-      fontWeight: page === "request" ? 700 : 400,
-      fontSize: 11,
+      fontWeight: page === "request" ? 700 : 500,
+      whiteSpace: "nowrap",
+      padding: 0,
+      fontSize: 12,
       position: "relative"
     }
   }, /*#__PURE__*/React.createElement("span", {
@@ -16551,8 +16666,10 @@ function App() {
       alignItems: "center",
       gap: 3,
       color: page === "contact" ? B.gold : "#ffffff",
-      fontWeight: page === "contact" ? 700 : 400,
-      fontSize: 11
+      fontWeight: page === "contact" ? 700 : 500,
+      whiteSpace: "nowrap",
+      padding: 0,
+      fontSize: 12
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
@@ -16668,6 +16785,7 @@ var selectedDate=null;
 function render(){
 // SECURITY: escape tour-derived values before they enter innerHTML (stored XSS guard).
 // esc() = HTML/attribute context; jsId() = strips anything non-id for use inside inline JS handlers.
+var hue=tourHue; // always one of the six fixed accents, so safe inside innerHTML
 var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];});};
 var jsId=function(s){return String(s==null?"":s).replace(/[^\w-]/g,"");};
 var fd=new Date(cm.year,cm.month,1).getDay();
@@ -16676,15 +16794,15 @@ var mn=new Date(cm.year,cm.month).toLocaleDateString("en-US",{month:"long",year:
 var today=new Date();var ty=today.getFullYear(),tm=today.getMonth(),td=today.getDate();
 var todayStr=ty+"-"+String(tm+1).padStart(2,"0")+"-"+String(td).padStart(2,"0");
 var h='<div style="background:#101A36;padding:16px 20px;border-radius:20px 20px 0 0;display:flex;justify-content:space-between;align-items:center">';
-h+='<button aria-label="Previous month" onclick="window._calPrev()" style="background:rgba(255,255,255,.15);border:none;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:18px;font-weight:700;color:#fff">‹</button>';
+h+='<button aria-label="Previous month" onclick="window._calPrev()" style="background:rgba(255,255,255,.15);border:none;border-radius:8px;min-width:44px;min-height:44px;padding:0 12px;cursor:pointer;font-size:18px;font-weight:700;color:#fff">‹</button>';
 h+='<span style="color:#fff;font-family:DM Sans,system-ui,sans-serif;font-size:17px;font-weight:700">'+mn+'</span>';
 h+='<div style="display:flex;gap:8px">';
-h+='<button aria-label="Next month" onclick="window._calNext()" style="background:rgba(255,255,255,.15);border:none;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:18px;font-weight:700;color:#fff">›</button>';
-h+='<button aria-label="Close calendar" onclick="document.getElementById(\'cal-modal\').remove()" style="background:rgba(255,255,255,.15);border:none;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:16px;font-weight:700;color:#fff">✕</button>';
+h+='<button aria-label="Next month" onclick="window._calNext()" style="background:rgba(255,255,255,.15);border:none;border-radius:8px;min-width:44px;min-height:44px;padding:0 12px;cursor:pointer;font-size:18px;font-weight:700;color:#fff">›</button>';
+h+='<button aria-label="Close calendar" onclick="document.getElementById(\'cal-modal\').remove()" style="background:rgba(255,255,255,.15);border:none;border-radius:8px;min-width:44px;min-height:44px;padding:0 12px;cursor:pointer;font-size:16px;font-weight:700;color:#fff">✕</button>';
 h+='</div></div>';
 h+='<div style="padding:14px">';
 h+='<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:4px">';
-["S","M","T","W","T","F","S"].forEach(function(d){h+='<div style="text-align:center;font-size:11px;font-weight:700;color:#5B5F6B;padding:4px 0">'+d+'</div>';});
+["S","M","T","W","T","F","S"].forEach(function(d){h+='<div style="text-align:center;font-size:12px;font-weight:700;color:#5B5F6B;padding:4px 0">'+d+'</div>';});
 h+='</div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px">';
 for(var i=0;i<fd;i++)h+='<div style="min-height:52px"></div>';
 for(var d=1;d<=dm;d++){
@@ -16700,19 +16818,19 @@ var col=isSelected?"#fff":isToday?"#2F44A0":isPast&&hasTours?"#92400E":"#0F172A"
 var cursor="pointer";
 var dayLabel=new Date(ds+"T12:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})+(hasTours?", "+tours.length+" tour"+(tours.length===1?"":"s"): ", no tours");
 h+='<button type="button" aria-label="'+esc(dayLabel)+'" onclick="window._calSelectDay(\''+ds+'\')" style="font:inherit;min-height:52px;width:100%;background:'+bg+';border:'+bdr+';border-radius:8px;padding:3px;text-align:center;overflow:hidden;cursor:'+cursor+'">';
-h+='<div style="font-size:12px;font-weight:700;color:'+col+'">'+d+'</div>';
-for(var t=0;t<Math.min(tours.length,2);t++){
-var chipBg=isSelected?"rgba(255,255,255,.25)":esc(tours[t].color);
-h+='<div style="background:'+chipBg+';color:#fff;border-radius:3px;padding:1px 3px;font-size:7px;font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(tours[t].emoji)+' '+esc(tours[t].name)+'</div>';
+h+='<div style="font-size:14px;font-weight:700;color:'+col+'">'+d+'</div>';
+var dots="";
+for(var t=0;t<Math.min(tours.length,3);t++){
+dots+='<span style="width:8px;height:8px;border-radius:50%;background:'+(isSelected?"#fff":hue(tours[t]))+'"></span>';
 }
-if(tours.length>2)h+='<div style="font-size:7px;color:'+(isSelected?"rgba(255,255,255,.7)":"#5B5F6B")+'">+'+(tours.length-2)+' more</div>';
+if(hasTours)h+='<div style="display:flex;justify-content:center;gap:4px;margin-top:6px">'+dots+'</div>';
 h+='</button>';
 }
 h+='</div>';
 // Legend
 h+='<div style="display:flex;gap:12px;margin-top:10px;padding:0 2px">';
-h+='<div style="display:flex;align-items:center;gap:4px;font-size:10px;color:#5B5F6B"><div style="width:10px;height:10px;border-radius:2px;background:#F0FDF4;border:2px solid #059669"></div>Upcoming</div>';
-h+='<div style="display:flex;align-items:center;gap:4px;font-size:10px;color:#5B5F6B"><div style="width:10px;height:10px;border-radius:2px;background:#EDECE6;border:2px solid #8A8D97"></div>Past</div>';
+h+='<div style="display:flex;align-items:center;gap:4px;font-size:12px;color:#5B5F6B"><div style="width:10px;height:10px;border-radius:2px;background:#F0FDF4;border:2px solid #059669"></div>Upcoming</div>';
+h+='<div style="display:flex;align-items:center;gap:4px;font-size:12px;color:#5B5F6B"><div style="width:10px;height:10px;border-radius:2px;background:#EDECE6;border:2px solid #8A8D97"></div>Past</div>';
 h+='</div>';
 // Selected day tour list
 if(selectedDate){
@@ -16725,14 +16843,14 @@ h+='<div style="text-align:center;padding:16px;color:#8A8D97;font-size:13px">No 
 }else{
 selTours.forEach(function(t){
 var isPastTour=selectedDate<todayStr;
-var badge=isPastTour?'<span style="background:#F1F0EB;color:#5B5F6B;font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;margin-left:6px">PAST</span>':'<span style="background:#EFF1FA;color:#2F44A0;font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;margin-left:6px">UPCOMING</span>';
-h+='<button onclick="window._openMRTTour(\''+jsId(t.id)+'\')" style="width:100%;background:#fff;border:2px solid '+esc(t.color)+';border-radius:12px;padding:12px 14px;cursor:pointer;text-align:left;margin-bottom:8px;display:flex;align-items:center;gap:12px">';
+var badge=isPastTour?'<span style="background:#F1F0EB;color:#5B5F6B;font-size:12px;font-weight:700;padding:2px 6px;border-radius:4px;margin-left:6px">PAST</span>':'<span style="background:#EFF1FA;color:#2F44A0;font-size:12px;font-weight:700;padding:2px 6px;border-radius:4px;margin-left:6px">UPCOMING</span>';
+h+='<button onclick="window._openMRTTour(\''+jsId(t.id)+'\')" style="width:100%;background:#fff;border:2px solid '+hue(t)+';border-radius:12px;padding:12px 14px;cursor:pointer;text-align:left;margin-bottom:8px;display:flex;align-items:center;gap:12px">';
 h+='<div style="font-size:28px">'+esc(t.emoji)+'</div>';
 h+='<div style="flex:1">';
-h+='<div style="font-family:DM Sans,system-ui,sans-serif;font-size:15px;font-weight:700;color:'+esc(t.color)+'">'+esc(t.name)+badge+'</div>';
+h+='<div style="font-family:DM Sans,system-ui,sans-serif;font-size:15px;font-weight:700;color:'+hue(t)+'">'+esc(t.name)+badge+'</div>';
 h+='<div style="font-size:12px;color:#5B5F6B;margin-top:2px">'+esc(t.time)+' · '+(t.listings?t.listings.length:0)+((t.listings&&t.listings.length===1)?' stop':' stops')+'</div>';
 h+='</div>';
-h+='<div style="font-size:18px;color:'+esc(t.color)+'">→</div>';
+h+='<div style="font-size:18px;color:'+hue(t)+'">→</div>';
 h+='</button>';
 });
 }
