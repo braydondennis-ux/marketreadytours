@@ -546,6 +546,50 @@ const squarePreview=await callable('deleteTour',{action:'preview',tourId:'tour-c
 assert.equal(squarePreview.tasks.find(t=>t.paymentId==='late-square').amountCents,9950);
 assert.equal((await get(ref(db,'mrt_tours_public/tour-cancel-paid'))).exists(),false);
 
+// Writers of one tour take turns, and never touch another tour's records.
+const adminRead=path=>fetch('http://127.0.0.1:9000/'+path+'.json?ns=mrt-local-audit',{headers:{Authorization:'Bearer owner'}}).then(r=>r.json());
+const settled=(name,data)=>callable(name,data).then(value=>({ok:true,value}),error=>({ok:false,error}));
+const bystander=await adminRead('mrt_tours_private/tour-demo-1');
+assert.ok(bystander);
+for(let round=0;round<4;round++) {
+ // A payment and a cancellation arriving together: whichever wins, the money is accounted for.
+ const id='tour-race-'+round,session='cs_test_race'+round,intent='pi_3Race'+round;
+ const tour=(await callable('saveTour',{tour:{...deletableTour,id,sponsors:[{id:'race-sp',name:'Race Sponsor',paymentPlan:'split'}]},expectedVersion:0,requestId:requestId('race-create')})).tour;
+ await putPending(session,id,'race-sp');
+ const before=await callable('deleteTour',{action:'preview',tourId:id});
+ const cancel=()=>settled('deleteTour',{action:'cancel',tourId:id,expectedVersion:tour.version,previewKey:before.previewKey,acknowledgeRefunds:true,requestId:requestId('race-cancel')});
+ const pay=()=>sendStripe('evt_race'+round,'checkout.session.completed',{id:session,payment_status:'paid',payment_intent:intent,amount_total:4975});
+ const [first,second]=await Promise.all(round%2?[cancel(),pay()]:[pay(),cancel()]);
+ const [cancelled,paid]=round%2?[first,second]:[second,first];
+ assert.equal(paid.status,200);
+ const stored=await adminRead('mrt_tours_private/'+id);
+ assert.equal((await adminRead('mrt_sponsor_payments/'+session)).status,'paid');
+ if(cancelled.ok) {
+  assert.equal(stored.cancelled,true);
+  assert.equal(stored.cancellation.refundTasks['payment_'+session].refundId,'re_emulated_'+intent,'a payment that loses the race is refunded');
+  assert.equal(await adminRead('mrt_tours_public/'+id),null);
+ } else {
+  assert.match(cancelled.error.message,/tour changed/i);
+  assert.equal(stored.cancelled,undefined);assert.equal(stored.sponsors[0].paid,true);
+  assert.equal((await adminRead('mrt_tours_public/'+id)).id,id);
+ }
+}
+// Two saves of the same version: exactly one wins, and the public copy matches it.
+const contested=(await callable('saveTour',{tour:{...deletableTour,id:'tour-contested'},expectedVersion:0,requestId:requestId('contested')})).tour;
+const saves=await Promise.all(['Contested A','Contested B'].map(name=>settled('saveTour',{tour:{...contested,name},expectedVersion:contested.version,requestId:requestId('contested')})));
+assert.equal(saves.filter(save=>save.ok).length,1);
+const winner=saves.find(save=>save.ok).value.tour.name;
+assert.equal((await adminRead('mrt_tours_private/tour-contested')).name,winner);
+assert.equal((await adminRead('mrt_tours_public/tour-contested')).name,winner);
+// Emoji survive wherever a long message is cut; both alignments, so a cut must hit one.
+for(const pad of ['','x']) {
+ const notes=pad+'\u{1F3DC}'.repeat(20000),id='tour-emoji'+pad;
+ await callable('saveTour',{tour:{...deletableTour,id,emoji:'\u{1F3DC}\uFE0F',notes},expectedVersion:0,requestId:requestId('emoji')});
+ assert.ok((await adminRead('mrt_tours_private/'+id)).notes===notes,'long emoji text was damaged while saving');
+}
+assert.deepEqual(await adminRead('mrt_tours_private/tour-demo-1'),bystander);
+assert.equal(await adminRead('mrt_tour_locks'),null,'every lock is released');
+
 console.log(
   "Workflow suite passed: rating, intake, approval, manual payment, campaign, opt-out, Square payment, refund, and reminders.",
 );

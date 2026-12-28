@@ -48,6 +48,10 @@ const {deliverEmailJob, emailJob} = require("./lib/outbox");
 const {buildEvaluationEmail} = require("./lib/evaluation-email");
 const {sponsorsWithFunds, sponsorRemovalBlocked} = require("./lib/sponsor-safety");
 const {refundTasks, cancellationPreview, cancellationMessage} = require("./lib/cancellation");
+const {setStatePath, withTourLock: lockTour} = require("./lib/tour-state");
+const {keepCharactersWhole} = require("./lib/whole-characters");
+
+keepCharactersWhole();
 
 if (!getApps().length) initializeApp();
 
@@ -111,9 +115,8 @@ const callableOptions = {
   secrets: [RESEND_API_KEY],
 };
 
-// Atomic multi-location writes temporarily hold the database tree plus SDK transaction
-// copies. Production deleteTour exceeded 256 MiB on 2026-11-19. Give these writers
-// headroom and prevent overlapping requests from multiplying that memory within a process.
+// Production deleteTour exceeded 256 MiB on 2026-11-19, when these writers rewrote the whole
+// database. They no longer do; keep the headroom until production shows it is not needed.
 const atomicWriteOptions = {memory: "1GiB", concurrency: 1};
 
 function projectId() {
@@ -688,48 +691,24 @@ async function loadRemindersByIds(ids) {
   return Object.fromEntries(entries.filter(([, value]) => value));
 }
 
-// Cancellation, payment receipts and their notification jobs commit together. Root transactions
-// are limited to multi-location admin/payment operations, not ratings or read requests.
-async function atomicState(change) {
-  const ref = getDatabase().ref();
-  const fresh = (await ref.get()).val() || {};
-  let first = true, failure = null;
-  const result = await ref.transaction(current => {
-    const state = current === null && first ? fresh : current;
-    first = false; failure = null;
-    if (!state) return;
-    try { return change(state); } catch (error) { failure = error; return; }
-  });
-  if (failure) throw failure;
-  if (!result.committed) throw new HttpsError("aborted", "Data changed. Reload and try again.");
-  return result;
-}
-function setStatePath(state, path, value) {
-  const parts = path.split('/'); let node = state;
-  for (const key of parts.slice(0, -1)) node = node[key] ||= {};
-  if (value === null) delete node[parts.at(-1)]; else node[parts.at(-1)] = value;
-}
-async function commitActiveUpdates(updates) {
-  return atomicState(state => {
-    for (const [path, value] of Object.entries(updates)) {
-      const [root, id] = path.split('/');
-      const tour = state.mrt_tours_private?.[id];
-      if (root === 'mrt_tours_private' && tour?.cancelled) throw new HttpsError("failed-precondition", "This tour has been cancelled.");
-      if (root === 'mrt_tours_private' && value?.version && tour && value.version !== Number(tour.version || 0) + 1) throw new HttpsError("aborted", "The tour changed. Reload and try again.");
-      if (root === 'mrt_tours_public' && tour?.cancelled) { setStatePath(state, path, null); continue; }
-      if (root === 'mrt_reminders' && state.mrt_tours_private?.[state.mrt_reminders?.[id]?.tourId || value?.tourId]?.cancelled) continue;
-      setStatePath(state, path, value);
-    }
-    return state;
-  });
-}
-async function publishTourProjection(tour) {
-  return atomicState(state => {
-    const latest = state.mrt_tours_private?.[tour.id];
-    if (!latest) return state;
-    setStatePath(state, `mrt_tours_public/${tour.id}`, publicTourProjection(latest));
-    return state;
-  });
+// A tour, its public copy, reminders, payments and notification jobs commit together. See
+// lib/tour-state.js: everything that changes a tour's version, sponsors or cancellation holds
+// that tour's lock.
+const withTourLock = (tourId, work) => lockTour(getDatabase(), tourId, work);
+
+async function commitActiveUpdates(lock, updates) {
+  const tour = (await getDatabase().ref(`mrt_tours_private/${lock.tourId}`).get()).val();
+  const accepted = {};
+  for (const [path, value] of Object.entries(updates)) {
+    const [root, id] = path.split('/');
+    if (['mrt_tours_private', 'mrt_tours_public'].includes(root) && id !== lock.tourId) throw new Error("Update is outside the locked tour.");
+    if (root === 'mrt_tours_private' && tour?.cancelled) throw new HttpsError("failed-precondition", "This tour has been cancelled.");
+    if (root === 'mrt_tours_private' && value?.version && tour && value.version !== Number(tour.version || 0) + 1) throw new HttpsError("aborted", "The tour changed. Reload and try again.");
+    if (root === 'mrt_tours_public' && tour?.cancelled) { accepted[path] = null; continue; }
+    if (root === 'mrt_reminders' && tour?.cancelled) continue;
+    accepted[path] = value;
+  }
+  await lock.commit(accepted);
 }
 
 async function checkPublicTours() {
@@ -803,63 +782,65 @@ exports.saveTour = onCall({...callableOptions, ...atomicWriteOptions, maxInstanc
     const raw = request.data?.tour;
     const tourId = cleanText(raw?.id, 128, "tour id", true);
     const expectedVersion = Number(request.data?.expectedVersion || 0);
-    const ref = getDatabase().ref(`mrt_tours_private/${tourId}`);
-    let next;
-    let previousTour = null;
-    let validationError = null;
-    const transaction = await ref.transaction((current) => {
-      validationError = null;
-      if (current && Number(current.version || 0) !== expectedVersion) return;
-      /* The handler can run more than once; the committed run is the last, so this ends up
-         holding the revision we actually replaced. That is what tells us which listings were
-         removed by this edit, and therefore whose reminders to cancel. */
-      previousTour = current || null;
-      // Firebase can invoke this callback outside the surrounding promise stack.
-      // Abort invalid writes, then surface the actionable callable error afterwards.
-      try { next = normalizeTourForWrite(raw, uid, current); }
-      catch (error) { validationError = error; return; }
-      return next;
-    });
-    if (validationError) throw validationError;
-    if (!transaction.committed) {
-      throw new HttpsError("aborted", "This tour changed elsewhere. Reload and try again.");
-    }
-    try {
-      await publishTourProjection(next);
-    } catch (error) {
-      logger.error("Failed to materialize public tour projection", {tourId, error});
-      throw new HttpsError("internal", "The tour saved but its public view could not be updated.");
-    }
-    /* Reminders are derived from the tour, so every save reconciles them: new listings get a
-       48h and a 24h reminder, removed ones have theirs cancelled, and a moved date reschedules
-       what has not gone out yet. Before this, jobs were only ever created by
-       approveListingRequest, so a tour built by hand in the editor — which is how they are
-       actually built — silently had none.
-
-       This deliberately cannot fail the save. The tour is already committed by this point and
-       there is nothing to roll back to; throwing here would report failure for a save that
-       succeeded and invite the user to save again. It logs at error instead, which is visible
-       precisely because the worker now logs its scans too. */
-    let reminders = null;
-    try {
-      const ids = candidateReminderIds({tour: next, previous: previousTour});
-      const existing = await loadRemindersByIds(ids);
-      const result = reconcileTourReminders({
-        tour: next,
-        previous: previousTour,
-        existing,
-        now: Date.now(),
-        actorUid: uid,
+    return withTourLock(tourId, async (lock) => {
+      const ref = getDatabase().ref(`mrt_tours_private/${tourId}`);
+      let next;
+      let previousTour = null;
+      let validationError = null;
+      const transaction = await ref.transaction((current) => {
+        validationError = null;
+        if (current && Number(current.version || 0) !== expectedVersion) return;
+        /* The handler can run more than once; the committed run is the last, so this ends up
+           holding the revision we actually replaced. That is what tells us which listings were
+           removed by this edit, and therefore whose reminders to cancel. */
+        previousTour = current || null;
+        // Firebase can invoke this callback outside the surrounding promise stack.
+        // Abort invalid writes, then surface the actionable callable error afterwards.
+        try { next = normalizeTourForWrite(raw, uid, current); }
+        catch (error) { validationError = error; return; }
+        return next;
       });
-      if (Object.keys(result.updates).length > 0) {
-        await commitActiveUpdates(result.updates);
+      if (validationError) throw validationError;
+      if (!transaction.committed) {
+        throw new HttpsError("aborted", "This tour changed elsewhere. Reload and try again.");
       }
-      reminders = result.stats;
-      logger.info("Reminders reconciled", {tourId, ...result.stats});
-    } catch (error) {
-      logger.error("Reminder reconciliation failed", {tourId, error: error?.message});
-    }
-    return {ok: true, tour: next, version: next.version, reminders};
+      try {
+        await commitActiveUpdates(lock, {[`mrt_tours_public/${tourId}`]: publicTourProjection(next)});
+      } catch (error) {
+        logger.error("Failed to materialize public tour projection", {tourId, error});
+        throw new HttpsError("internal", "The tour saved but its public view could not be updated.");
+      }
+      /* Reminders are derived from the tour, so every save reconciles them: new listings get a
+         48h and a 24h reminder, removed ones have theirs cancelled, and a moved date reschedules
+         what has not gone out yet. Before this, jobs were only ever created by
+         approveListingRequest, so a tour built by hand in the editor — which is how they are
+         actually built — silently had none.
+
+         This deliberately cannot fail the save. The tour is already committed by this point and
+         there is nothing to roll back to; throwing here would report failure for a save that
+         succeeded and invite the user to save again. It logs at error instead, which is visible
+         precisely because the worker now logs its scans too. */
+      let reminders = null;
+      try {
+        const ids = candidateReminderIds({tour: next, previous: previousTour});
+        const existing = await loadRemindersByIds(ids);
+        const result = reconcileTourReminders({
+          tour: next,
+          previous: previousTour,
+          existing,
+          now: Date.now(),
+          actorUid: uid,
+        });
+        if (Object.keys(result.updates).length > 0) {
+          await commitActiveUpdates(lock, result.updates);
+        }
+        reminders = result.stats;
+        logger.info("Reminders reconciled", {tourId, ...result.stats});
+      } catch (error) {
+        logger.error("Reminder reconciliation failed", {tourId, error: error?.message});
+      }
+      return {ok: true, tour: next, version: next.version, reminders};
+    });
   });
 });
 
@@ -890,11 +871,11 @@ async function issueAutomaticRefunds(tourId) {
       failure = String(error.message || error).slice(0, 300);
       logger.error("Automatic Stripe refund failed; left for manual resolution", {tourId, taskId: task.id, error: failure});
     }
-    await atomicState(state => {
+    await withTourLock(tourId, lock => lock.change([`mrt_tours_private/${tourId}`, ...(task.checkoutSessionId ? [`mrt_sponsor_payments/${task.checkoutSessionId}`] : [])], state => {
       const stored = state.mrt_tours_private?.[tourId]?.cancellation?.refundTasks?.[task.id];
-      if (!stored || stored.status !== 'pending') return state;
+      if (!stored || stored.status !== 'pending') return;
       const now = Date.now();
-      if (!refund) { Object.assign(stored, {autoRefundError: failure, autoRefundFailedAt: now}); return state; }
+      if (!refund) { Object.assign(stored, {autoRefundError: failure, autoRefundFailedAt: now}); return; }
       const amount = Number.isFinite(refund.amountCents) ? ` of $${(refund.amountCents / 100).toFixed(2)}` : '';
       /* null clears the fields: the database drops null values. */
       Object.assign(stored, {status:'resolved', refundId:refund.refundId, refundStatus:refund.status, resolvedAt:now, resolvedBy:'stripe-automatic',
@@ -904,8 +885,7 @@ async function issueAutomaticRefunds(tourId) {
         ...(Number.isFinite(refund.amountCents) ? {refundedCents:refund.amountCents} : {})});
       const tourState = state.mrt_tours_private[tourId];
       tourState.version = Number(tourState.version || 0) + 1; tourState.updatedAt = now;
-      return state;
-    });
+    }));
   }
 }
 
@@ -948,8 +928,10 @@ exports.deleteTour = onCall({...callableOptions, ...atomicWriteOptions, secrets:
   const email = normalizeEmail(actor.email);
   if (!isValidEmail(email)) throw new HttpsError("failed-precondition", "Your account needs an email address before cancelling a tour.");
   return idempotent('deleteTour', uid, request.data?.requestId, async () => {
-    let saved;
-    await atomicState(state => {
+    await withTourLock(tourId, lock => lock.change([
+      `mrt_tours_private/${tourId}`,
+      ...(action === 'cancel' ? [`mrt_tours_public/${tourId}`, 'mrt_sponsor_payments', 'mrt_invoices', 'mrt_reminders', `mrt_email_outbox/cancellation_${tourId}`] : []),
+    ], state => {
       const tour = state.mrt_tours_private?.[tourId];
       if (!tour) throw new HttpsError("not-found", "Tour was not found.");
       if (action === 'resolve') {
@@ -959,16 +941,15 @@ exports.deleteTour = onCall({...callableOptions, ...atomicWriteOptions, secrets:
         const note = typeof request.data.resolutionNote === 'string' ? request.data.resolutionNote.trim() : '';
         if (note.length < 5 || note.length > 2000) throw new HttpsError("invalid-argument", "Enter a refund reference or resolution note (5–2000 characters).");
         if (task.status !== 'resolved') Object.assign(task, {status:'resolved', resolutionNote:note, resolvedAt:Date.now(), resolvedBy:uid});
-        saved = tour;
-        return state;
+        return;
       }
-      if (tour.cancelled) { saved = tour; return state; }
+      if (tour.cancelled) return;
       if (Number(tour.version || 0) !== Number(request.data.expectedVersion || 0)) throw new HttpsError("aborted", "This tour changed. Review its current payments and try again.");
       const preview = cancellationPreview(tour, state.mrt_sponsor_payments || {}, state.mrt_invoices || {});
       if (preview.tasks.length && (request.data.acknowledgeRefunds !== true || request.data.previewKey !== preview.previewKey)) throw new HttpsError("failed-precondition", "Review the paid sponsors and acknowledge that their payments still need to be resolved.");
       const now = Date.now();
       const tasks = Object.fromEntries(preview.tasks.map(task => [task.id, task]));
-      saved = {...tour, cancelled:true, version:Number(tour.version || 0)+1, updatedAt:now,
+      const saved = {...tour, cancelled:true, version:Number(tour.version || 0)+1, updatedAt:now,
         cancellation:{cancelledAt:now, cancelledBy:uid, notificationEmail:email, refundTasks:tasks}};
       state.mrt_tours_private[tourId] = saved;
       setStatePath(state, `mrt_tours_public/${tourId}`, null);
@@ -977,8 +958,7 @@ exports.deleteTour = onCall({...callableOptions, ...atomicWriteOptions, secrets:
       }
       const jobId = 'cancellation_' + tourId;
       setStatePath(state, `mrt_email_outbox/${jobId}`, emailJob(jobId, cancellationMessage(saved, tasks, email), now));
-      return state;
-    });
+    }));
     if (action === 'cancel') await issueAutomaticRefunds(tourId);
     return {ok:true, cancelled:true, deleted:true, tour:(await getDatabase().ref(`mrt_tours_private/${tourId}`).get()).val()};
   });
@@ -1289,81 +1269,84 @@ exports.approveListingRequest = onCall(
       const requestRecord = requestClaim.snapshot.val();
       try {
         const tourId = cleanText(requestRecord.tourId, 128, "tourId", true);
-        const tourRef = getDatabase().ref(`mrt_tours_private/${tourId}`);
-        const initialTourSnapshot = await tourRef.get();
-        if (!initialTourSnapshot.exists()) {
-          throw new HttpsError("not-found", "The selected tour was not found.");
-        }
-        const initialTour = initialTourSnapshot.val();
-        const listingId = `listing_${stableHash(requestIdToApprove).slice(0, 20)}`;
-        const listing = validListingForApproval(requestRecord, listingId);
-        let nextTour;
-        let alreadyInTour = false;
-        let atCapacity = false;
-        let tourTransactionAttempts = 0;
-        const tourTransaction = await tourRef.transaction((current) => {
-          tourTransactionAttempts += 1;
-          alreadyInTour = false;
-          atCapacity = false;
-          if (current === null && tourTransactionAttempts === 1) current = initialTour;
-          if (!current || current.cancelled) return;
-          const listings = Array.isArray(current.listings) ? current.listings : [];
-          if (listings.some((entry) => entry?.id === listingId)) {
-            alreadyInTour = true;
-            nextTour = current;
-            return current;
+        const {tour: nextTour, listing, listingId} = await withTourLock(tourId, async (lock) => {
+          const tourRef = getDatabase().ref(`mrt_tours_private/${tourId}`);
+          const initialTourSnapshot = await tourRef.get();
+          if (!initialTourSnapshot.exists()) {
+            throw new HttpsError("not-found", "The selected tour was not found.");
           }
-          const maxListings = Math.max(1, Number(current.maxListings) || 8);
-          if (listings.length >= maxListings) {
-            atCapacity = true;
-            return;
+          const initialTour = initialTourSnapshot.val();
+          const listingId = `listing_${stableHash(requestIdToApprove).slice(0, 20)}`;
+          const listing = validListingForApproval(requestRecord, listingId);
+          let nextTour;
+          let alreadyInTour = false;
+          let atCapacity = false;
+          let tourTransactionAttempts = 0;
+          const tourTransaction = await tourRef.transaction((current) => {
+            tourTransactionAttempts += 1;
+            alreadyInTour = false;
+            atCapacity = false;
+            if (current === null && tourTransactionAttempts === 1) current = initialTour;
+            if (!current || current.cancelled) return;
+            const listings = Array.isArray(current.listings) ? current.listings : [];
+            if (listings.some((entry) => entry?.id === listingId)) {
+              alreadyInTour = true;
+              nextTour = current;
+              return current;
+            }
+            const maxListings = Math.max(1, Number(current.maxListings) || 8);
+            if (listings.length >= maxListings) {
+              atCapacity = true;
+              return;
+            }
+            nextTour = {
+              ...current,
+              listings: [...listings, {...listing, order: listings.length + 1}],
+              version: Number(current.version || 0) + 1,
+              updatedAt: Date.now(),
+              updatedBy: uid,
+            };
+            return nextTour;
+          });
+          if (!tourTransaction.committed) {
+            if (atCapacity) {
+              throw new HttpsError("resource-exhausted", "The selected tour is at capacity.");
+            }
+            throw new HttpsError("not-found", "The selected tour was not found.");
           }
-          nextTour = {
-            ...current,
-            listings: [...listings, {...listing, order: listings.length + 1}],
-            version: Number(current.version || 0) + 1,
-            updatedAt: Date.now(),
-            updatedBy: uid,
-          };
-          return nextTour;
-        });
-        if (!tourTransaction.committed) {
-          if (atCapacity) {
-            throw new HttpsError("resource-exhausted", "The selected tour is at capacity.");
+          nextTour = tourTransaction.snapshot.val();
+          /* Reminders come from exactly one place: reconciling them against the tour. This used
+             to key its own rows on the listing REQUEST id, while saveTour keys them on the tour
+             and listing id — so an approved listing would have ended up with two rows per offset
+             and its agent would have been emailed twice. Deriving from the tour means it does
+             not matter how a listing arrived. */
+          const now = Date.now();
+          let reminderUpdates = {};
+          try {
+            const existingReminders = await loadRemindersByIds(
+              candidateReminderIds({tour: nextTour, previous: null}),
+            );
+            reminderUpdates = reconcileTourReminders({
+              tour: nextTour,
+              previous: null,
+              existing: existingReminders,
+              now,
+              actorUid: uid,
+            }).updates;
+          } catch (error) {
+            logger.error("Reminder reconciliation failed on approval", {tourId, error: error?.message});
           }
-          throw new HttpsError("not-found", "The selected tour was not found.");
-        }
-        nextTour = tourTransaction.snapshot.val();
-        /* Reminders come from exactly one place: reconciling them against the tour. This used
-           to key its own rows on the listing REQUEST id, while saveTour keys them on the tour
-           and listing id — so an approved listing would have ended up with two rows per offset
-           and its agent would have been emailed twice. Deriving from the tour means it does
-           not matter how a listing arrived. */
-        const now = Date.now();
-        let reminderUpdates = {};
-        try {
-          const existingReminders = await loadRemindersByIds(
-            candidateReminderIds({tour: nextTour, previous: null}),
-          );
-          reminderUpdates = reconcileTourReminders({
-            tour: nextTour,
-            previous: null,
-            existing: existingReminders,
-            now,
-            actorUid: uid,
-          }).updates;
-        } catch (error) {
-          logger.error("Reminder reconciliation failed on approval", {tourId, error: error?.message});
-        }
-        await commitActiveUpdates({
-          [`mrt_tours_public/${tourId}`]: publicTourProjection(nextTour),
-          [`mrt_listing_requests/${requestIdToApprove}/status`]: "approved",
-          [`mrt_listing_requests/${requestIdToApprove}/listingId`]: listingId,
-          [`mrt_listing_requests/${requestIdToApprove}/reviewedAt`]: now,
-          [`mrt_listing_requests/${requestIdToApprove}/reviewedBy`]: uid,
-          [`mrt_listing_requests/${requestIdToApprove}/approvalToken`]: null,
-          [`mrt_listing_requests/${requestIdToApprove}/approvalStartedAt`]: null,
-          ...reminderUpdates,
+          await commitActiveUpdates(lock, {
+            [`mrt_tours_public/${tourId}`]: publicTourProjection(nextTour),
+            [`mrt_listing_requests/${requestIdToApprove}/status`]: "approved",
+            [`mrt_listing_requests/${requestIdToApprove}/listingId`]: listingId,
+            [`mrt_listing_requests/${requestIdToApprove}/reviewedAt`]: now,
+            [`mrt_listing_requests/${requestIdToApprove}/reviewedBy`]: uid,
+            [`mrt_listing_requests/${requestIdToApprove}/approvalToken`]: null,
+            [`mrt_listing_requests/${requestIdToApprove}/approvalStartedAt`]: null,
+            ...reminderUpdates,
+          });
+          return {tour: nextTour, listing, listingId};
         });
         const tour = nextTour;
         let notificationStatus = "mocked";
@@ -1778,14 +1761,14 @@ exports.approveSponsorSignup = onCall({...callableOptions, ...atomicWriteOptions
       updatedAt: Date.now(),
       updatedBy: uid,
     };
-    await commitActiveUpdates({
+    await withTourLock(tourId, lock => commitActiveUpdates(lock, {
       [`mrt_tours_private/${tourId}`]: nextTour,
       [`mrt_tours_public/${tourId}`]: publicTourProjection(nextTour),
       [`mrt_sponsor_signups/${signupId}/status`]: "approved",
       [`mrt_sponsor_signups/${signupId}/sponsorId`]: sponsorId,
       [`mrt_sponsor_signups/${signupId}/reviewedAt`]: Date.now(),
       [`mrt_sponsor_signups/${signupId}/reviewedBy`]: uid,
-    });
+    }));
     return {ok: true, sponsorId, sponsor, version: nextTour.version};
   });
 });
@@ -1847,7 +1830,7 @@ exports.markSponsorPaid = onCall({...callableOptions, ...atomicWriteOptions}, as
       updates[`mrt_sponsor_signups/${sponsor.signupId}/paidBy`] = sponsor.paidBy;
       updates[`mrt_sponsor_signups/${sponsor.signupId}/updatedAt`] = now;
     }
-    await commitActiveUpdates(updates);
+    await withTourLock(tourId, lock => commitActiveUpdates(lock, updates));
     return {ok: true, paid, sponsor, version: nextTour.version};
   });
 });
@@ -2139,7 +2122,7 @@ exports.createSponsorInvoice = onCall({
       updatedAt: Date.now(),
       updatedBy: uid,
     };
-    await commitActiveUpdates({
+    await withTourLock(tourId, lock => commitActiveUpdates(lock, {
       [`mrt_invoices/${created.invoiceId}`]: invoiceRecord,
       [`mrt_sponsor_signups/${signupId}/paymentStatus`]: "invoiced",
       [`mrt_sponsor_signups/${signupId}/invoiceId`]: created.invoiceId,
@@ -2147,7 +2130,7 @@ exports.createSponsorInvoice = onCall({
       [`mrt_sponsor_signups/${signupId}/updatedAt`]: Date.now(),
       [`mrt_tours_private/${tourId}`]: nextTour,
       [`mrt_tours_public/${tourId}`]: publicTourProjection(nextTour),
-    });
+    }));
     return {
       ok: true,
       invoiceId: created.invoiceId,
@@ -2408,9 +2391,14 @@ exports.instantlyWebhook = onRequest(
    organizer is told, without republishing the tour. */
 async function recordSponsorPayment(sessionId, {provider, eventId, eventType, paymentId, amountTotalCents = null}) {
   const paymentIdField = provider === "stripe" ? "stripePaymentIntentId" : "cloverPaymentId";
-  await atomicState(state => {
+  const tourId = (await getDatabase().ref(`mrt_sponsor_payments/${sessionId}/tourId`).get()).val();
+  // A payment without a tour is still recorded, and flagged for review below.
+  await withTourLock(tourId || sessionId, lock => lock.change([
+    `mrt_sponsor_payments/${sessionId}`, ...(tourId ? [`mrt_tours_private/${tourId}`, `mrt_tours_public/${tourId}`] : []),
+    `mrt_webhook_events/${provider}/${eventId}`, `mrt_email_outbox/cancelled_payment_${sessionId}`,
+  ], state => {
     const stored = state.mrt_sponsor_payments?.[sessionId];
-    if (!stored || stored.status === 'paid') return state;
+    if (!stored || stored.status === 'paid') return;
     const now = Date.now();
     setStatePath(state, `mrt_webhook_events/${provider}/${eventId}`, {receivedAt:now, processedAt:now, type:eventType || 'unknown'});
     Object.assign(stored, {status:'paid', paidAt:now, [paymentIdField]:paymentId || null});
@@ -2424,7 +2412,7 @@ async function recordSponsorPayment(sessionId, {provider, eventId, eventType, pa
     const tour = state.mrt_tours_private?.[stored.tourId];
     if (!tour) {
       logger.error(`${provider} payment requires manual review: tour missing`, {sessionId, tourId:stored.tourId});
-      stored.needsReview = true; return state;
+      stored.needsReview = true; return;
     }
     const sponsors = tour.sponsors || [];
     const sponsor = sponsors.find(s=>s.id === stored.sponsorId);
@@ -2440,8 +2428,7 @@ async function recordSponsorPayment(sessionId, {provider, eventId, eventType, pa
       setStatePath(state, `mrt_email_outbox/${jobId}`, emailJob(jobId, cancellationMessage(tour, {[taskId]:tasks[taskId]}, tour.cancellation.notificationEmail, true), now));
     }
     setStatePath(state, `mrt_tours_public/${tour.id}`, publicTourProjection(tour));
-    return state;
-  });
+  }));
 }
 
 /* The authoritative signal that a sponsorship is paid, for Stripe.
@@ -2551,8 +2538,14 @@ exports.squareWebhook = onRequest(
             : ["invoice.refunded", "refund.updated"].includes(event.type)
               ? "refunded"
               : null;
-      await atomicState(state => {
-        if (state.mrt_webhook_events?.square?.[eventId]) return state;
+      const known = (await getDatabase().ref(`mrt_invoices/${invoiceId}`).get()).val();
+      if (!known) throw new Error("Unknown invoice");
+      await withTourLock(known.tourId || invoiceId, lock => lock.change([
+        `mrt_invoices/${invoiceId}`, ...(known.tourId ? [`mrt_tours_private/${known.tourId}`, `mrt_tours_public/${known.tourId}`] : []),
+        ...(known.signupId ? [`mrt_sponsor_signups/${known.signupId}`] : []),
+        `mrt_webhook_events/square/${eventId}`, `mrt_email_outbox/cancelled_square_${eventId}`,
+      ], state => {
+        if (state.mrt_webhook_events?.square?.[eventId]) return;
         const invoice = state.mrt_invoices?.[invoiceId];
         if (!invoice) throw new Error("Unknown invoice");
         const now = Date.now();
@@ -2578,8 +2571,7 @@ exports.squareWebhook = onRequest(
           } else if (['paid','partially_paid'].includes(paymentStatus)) invoice.needsReview = true;
         }
         setStatePath(state, `mrt_webhook_events/square/${eventId}`, {receivedAt:now, processedAt:now, type:event.type || 'unknown'});
-        return state;
-      });
+      }));
       response.status(204).send();
     } catch (error) {
       webhookFailure(response, error, "Square");

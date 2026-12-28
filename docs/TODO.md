@@ -20,7 +20,7 @@ acknowledgment, organizer email and refund-resolution tasks are implemented; rel
 is in progress. See TOUR-CANCELLATION-2026-11-19.md. Future work: provider-verified refund state,
 exact Clover transaction deep links where available, and authorized sponsor cancellation notices.
 No automatic refunds or chargeback responses. Off-platform cancellations remain undetectable.
-Monitor RTDB root transaction size/latency as data grows.
+Tour saves, cancellations and payments no longer rewrite the database root (`functions/lib/tour-state.js`); once production shows the lower memory use, reconsider the 1 GiB `atomicWriteOptions`.
 
 **October 29 health follow-ups:** Monitor recurrence of the transient submitRating database
  disconnect (observed retry saved within four seconds; all 139 submission receipts complete).
